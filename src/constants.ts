@@ -67,7 +67,7 @@ export interface ModelInfo {
   description: string;
   tier: 'fast' | 'balanced' | 'powerful' | 'experimental';
   tags: string[];
-  capabilities: { text: boolean; live: boolean; audio: boolean; vision: boolean };
+  capabilities: { text: boolean; live: boolean; audio: boolean; vision: boolean; embedding?: boolean };
 }
 
 export type ModelRole = 'global' | 'aiAssistant' | 'notes' | 'navigation' | 'summary' | 'liveVoice' | 'live';
@@ -103,3 +103,23 @@ export const DOC_INDEX_KEY_PREFIX = 'doc_index:';
 
 /** The Gemini model that turns text into numbers (embeddings). */
 export const EMBEDDING_MODEL_ID = 'gemini-embedding-001';
+
+/* Used until the model list from the API arrives. Other embedding models come from the same list. */
+export const AVAILABLE_EMBEDDING_MODELS: ModelInfo[] = [
+  {
+    id: 'gemini-embedding-001',
+    label: 'Gemini Embedding 001',
+    description: 'Turns document text into numbers for search. Stable.',
+    tier: 'balanced',
+    tags: ['Embedding', 'Stable'],
+    capabilities: { text: false, live: false, audio: false, vision: false, embedding: true },
+  },
+  {
+    id: 'gemini-embedding-2-preview',
+    label: 'Gemini Embedding 2 Preview',
+    description: 'Newer embedding model. Preview.',
+    tier: 'experimental',
+    tags: ['Embedding', 'Preview'],
+    capabilities: { text: false, live: false, audio: false, vision: false, embedding: true },
+  },
+];

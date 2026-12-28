@@ -1,5 +1,5 @@
 import type { HistoryItem, Note, UserProfile, AppSettings, CharacterVoiceConfig, PageDoc, UploadedDocument, DailyActivityInput, DailyActivityStore } from '../types';
-import { DEFAULT_LIVE_MODEL_ID, DEFAULT_MODEL_ID, DOC_INDEX_KEY_PREFIX } from '../constants';
+import { DEFAULT_LIVE_MODEL_ID, DEFAULT_MODEL_ID, DOC_INDEX_KEY_PREFIX, EMBEDDING_MODEL_ID } from '../constants';
 import { getAllModels, getModelById } from './modelsService';
 import {
   deleteNoteRow,
@@ -238,6 +238,7 @@ const DEFAULT_APP_SETTINGS: AppSettings = {
     liveVoice: { text: DEFAULT_MODEL_ID, live: DEFAULT_LIVE_MODEL_ID },
   },
   summaryModelManual: false,
+  embeddingModel: EMBEDDING_MODEL_ID,
   isMemoryEnabled: true,
   isTemporaryChat: false,
   customPrompts: { aiAssistant: '', notesAssistant: '', documentsAssistant: '' },

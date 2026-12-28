@@ -56,6 +56,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
   const [input, setInput] = useState('');
   const [attachment, setAttachment] = useState<ChatMessage['attachment'] | undefined>(undefined);
   const [isGenerating, setIsGenerating] = useState(false);
+  /* Short words while the assistant works, for example "Reading documents…". It is not saved. */
+  const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isTemporary, setIsTemporary] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -287,6 +289,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
     setInput('');
     setAttachment(undefined);
     setIsGenerating(true);
+    setStatus('Thinking…');
 
     const modelMessage: ChatMessage = { role: 'model', content: '', timestamp: Date.now(), isAiGenerated: true };
     setMessages([...withUser, modelMessage]);
@@ -309,6 +312,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
         currentView: 'chat',
         customInstruction: settings.customPrompts.aiAssistant?.trim() || undefined,
         modelRole: 'aiAssistant',
+        onStatus: (text) => setStatus(text),
       });
 
       const finalText = (result.text || streamed || '').trim() || result.actions.join('\n') || 'Done.';
@@ -324,6 +328,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
       if (!isTemporaryRef.current) persist(key, withUser);
     } finally {
       setIsGenerating(false);
+      setStatus(null);
       if (deletedActiveKeyRef.current === key) {
         deletedActiveKeyRef.current = null;
         startNewChat();
@@ -558,7 +563,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
                     message.content
                   )
                 ) : isGenerating && index === messages.length - 1 ? (
-                  '…'
+                  status || '…'
                 ) : (
                   ''
                 )}
@@ -576,6 +581,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
               </div>
             </div>
           ))}
+          {/* A temporary bubble: what the assistant is doing now. */}
+          {isGenerating && status && messages[messages.length - 1]?.content ? (
+            <div className="flex justify-start" aria-live="polite">
+              <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-500 dark:border-slate-800 dark:bg-slate-900 dark:text-gray-400">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-primary-500" />
+                {status}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <div className="border-t border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3">

@@ -390,6 +390,17 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
                 ariaLabel="Default live model"
               />
             </Row>
+            <Row
+              title="Embedding model"
+              description="Turns long documents into numbers, so the assistant can search them. A changed model rebuilds the search index. The list comes from the API /models address, like the other models."
+            >
+              <ModelPicker
+                mode="embedding"
+                selectedValue={settings.embeddingModel || ''}
+                onSelect={(modelId) => update({ embeddingModel: modelId })}
+                ariaLabel="Embedding model"
+              />
+            </Row>
             <Row title="Model list" description="Refreshes the list of models you can choose.">
               <button
                 onClick={() => void refreshModels()}

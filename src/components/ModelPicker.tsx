@@ -5,7 +5,7 @@ import { CustomSelect } from './CustomSelect';
 export { withDefaultModel, withFeatureModel } from '../services/modelPreferencesCore';
 
 interface ModelPickerProps {
-  mode: 'text' | 'live';
+  mode: 'text' | 'live' | 'embedding';
   selectedValue: string;
   onSelect: (modelId: string) => void;
   label?: string;
@@ -17,8 +17,8 @@ interface ModelPickerProps {
 export const ModelPicker: React.FC<ModelPickerProps> = ({ mode, selectedValue, onSelect, label, ariaLabel, className, disabled }) => {
   const [modelState, setModelState] = useState(getModelState());
   useEffect(() => subscribeModels(setModelState), []);
-  const options = modelState.models
-    .filter((model) => (mode === 'live' ? model.capabilities.live : model.capabilities.text))
+  const options = (mode === 'embedding' ? modelState.embeddingModels : modelState.models)
+    .filter((model) => (mode === 'live' ? model.capabilities.live : mode === 'embedding' ? Boolean(model.capabilities.embedding) : model.capabilities.text))
     .map((model) => ({ value: model.id, label: model.label }));
 
   return (

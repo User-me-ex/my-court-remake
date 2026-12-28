@@ -1,7 +1,7 @@
 import { GoogleGenAI, FunctionDeclaration, Modality } from '@google/genai';
 import type { AppView, ChatMessage, UserProfile, AppSettings } from '../types';
 import { MAX_HISTORY_MESSAGES, AI_RESPONSE_TIMEOUT, MAX_OUTPUT_TOKENS, REQUEST_WINDOW_MS, MAX_REQUESTS_PER_WINDOW, DEFAULT_MODEL_ID, DEFAULT_LIVE_MODEL_ID, EMBEDDING_MODEL_ID } from '../constants';
-import { getAllModels, getModelById, getModelsFor } from './modelsService';
+import { getAllModels, getEmbeddingModels, getModelById, getModelsFor } from './modelsService';
 import { explainGeminiError } from './errorText';
 import { searchWeb, readPage, linksIn, cleanQuery } from './webService';
 import { storageService } from './localStorageService';
@@ -106,6 +106,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 class ThrottledQueue {
   private queue: Promise<void> = Promise.resolve();
   private recentRequests: number[] = [];
+  constructor(private maxRequests = MAX_REQUESTS_PER_WINDOW, private windowMs = REQUEST_WINDOW_MS) {}
   async wait() {
     await this.queue;
     let releaseLock: () => void = () => {};
@@ -114,12 +115,12 @@ class ThrottledQueue {
     });
     for (;;) {
       const now = Date.now();
-      this.recentRequests = this.recentRequests.filter((at) => now - at < REQUEST_WINDOW_MS);
-      if (this.recentRequests.length < MAX_REQUESTS_PER_WINDOW) {
+      this.recentRequests = this.recentRequests.filter((at) => now - at < this.windowMs);
+      if (this.recentRequests.length < this.maxRequests) {
         this.recentRequests.push(now);
         break;
       }
-      await sleep(this.recentRequests[0] + REQUEST_WINDOW_MS - now + 50);
+      await sleep(this.recentRequests[0] + this.windowMs - now + 50);
     }
     return { release: () => releaseLock() };
   }
@@ -131,9 +132,13 @@ class ThrottledQueue {
 
 let global429CooldownUntil = 0;
 const globalQueue = new ThrottledQueue();
+/* Embedding requests have their own Gemini limits, so they do not wait behind chat requests. */
+const EMBED_REQUESTS_PER_WINDOW = 60;
+const embedQueue = new ThrottledQueue(EMBED_REQUESTS_PER_WINDOW);
 export const resetGeminiRateLimitState = () => {
   global429CooldownUntil = 0;
   globalQueue.reset();
+  embedQueue.reset();
 };
 
 const checkGlobalCooldown = async () => {
@@ -345,9 +350,70 @@ export const generateAiAssistantResponseStream = async (
 };
 
 /* ── One assistant for every screen ── */
+/** Short status words for the chat bubble while a tool runs. */
+const TOOL_STATUS: Record<string, string> = {
+  embedDocuments: 'Indexing documents…',
+  searchDocuments: 'Searching documents…',
+  listUploadedDocuments: 'Reading documents…',
+  readUploadedDocument: 'Reading documents…',
+  listEvidence: 'Reading attachments…',
+  readEvidence: 'Reading attachments…',
+  openEvidence: 'Reading attachments…',
+  listPageDocuments: 'Reading documents…',
+  readPageDocument: 'Reading documents…',
+  listChats: 'Reading your chats…',
+  readChat: 'Reading your chats…',
+  listNotes: 'Reading your notes…',
+  readNote: 'Reading your notes…',
+  searchApp: 'Searching your app…',
+  webSearch: 'Reading the web…',
+  webFetch: 'Reading the web…',
+  getProfile: 'Reading your profile…',
+  getSettings: 'Reading settings…',
+  getTodayActivity: 'Reading your activity…',
+  listModels: 'Reading the model list…',
+  updateSettings: 'Changing settings…',
+  createPageDocument: 'Creating a document…',
+  editPageDocumentPages: 'Editing a document…',
+  addPageObject: 'Creating a document…',
+  updatePageObject: 'Editing a document…',
+  deletePageObject: 'Editing a document…',
+  pageEditorAction: 'Editing a document…',
+  managePageDocument: 'Editing a document…',
+  createNote: 'Writing a note…',
+  appendToNote: 'Writing a note…',
+  updateNote: 'Writing a note…',
+  deleteNote: 'Editing a note…',
+  manageMemories: 'Updating memories…',
+  manageChat: 'Updating chats…',
+  manageData: 'Updating data…',
+  generateDailySummary: 'Writing the daily summary…',
+  updateProfile: 'Updating your profile…',
+  navigateApp: 'Opening a screen…',
+  openSettingsTab: 'Opening settings…',
+  setLanguage: 'Changing the language…',
+  save_memory: 'Saving a memory…',
+  forget_memory: 'Saving a memory…',
+};
+
+const statusForTool = (name: string): string => TOOL_STATUS[name] || 'Working…';
+
+/** The embedding model chosen in Settings, checked against the loaded model list. */
+export const getEmbeddingModelId = (): string => {
+  try {
+    const chosen = storageService.getAppSettings().embeddingModel;
+    const ids = getEmbeddingModels().map((model) => model.id);
+    return chosen && ids.includes(chosen) ? chosen : ids[0] || EMBEDDING_MODEL_ID;
+  } catch {
+    return EMBEDDING_MODEL_ID;
+  }
+};
+
 export interface AssistantTurnOptions {
   history: ChatMessage[];
   onChunk?: (text: string) => void;
+  /** Short words for the chat bubble while the assistant works, for example "Reading documents…". */
+  onStatus?: (text: string) => void;
   languageCode: string;
   languageName: string;
   userProfile?: UserProfile | null;
@@ -370,7 +436,8 @@ export interface AssistantTurnResult {
  * Tools run here, so one screen never needs its own copy of the logic.
  */
 export const runAssistantTurn = async (options: AssistantTurnOptions): Promise<AssistantTurnResult> => {
-  const { history, onChunk, languageName, userProfile, currentView, focus, customInstruction, isVoice, maxRounds, modelRole } = options;
+  const { history, onChunk, onStatus, languageName, userProfile, currentView, focus, customInstruction, isVoice, maxRounds, modelRole } = options;
+  onStatus?.('Thinking…');
   const settings = storageService.getAppSettings();
   /* A message with a file attached is document reading: the default model reads it. */
   const hasAttachment = Boolean([...history].reverse().find((message) => message.role === 'user')?.attachment);
@@ -394,6 +461,7 @@ export const runAssistantTurn = async (options: AssistantTurnOptions): Promise<A
     linksIn(latestUserText).length > 0;
   const webReady = Boolean(latestUserText && wantsWeb && !isVoice);
   if (webReady) {
+    onStatus?.('Reading the web…');
     const links = linksIn(latestUserText);
     try {
       if (links.length > 0) {
@@ -530,6 +598,7 @@ export const runAssistantTurn = async (options: AssistantTurnOptions): Promise<A
     for (const modelPart of step.modelParts) {
       const call = modelPart.functionCall;
       const isWebCall = call.name === 'webSearch' || call.name === 'webFetch';
+      onStatus?.(statusForTool(String(call.name || '')));
       let outcome: AssistantToolResult;
       if (webUsed && isWebCall) {
         /* Some models keep calling the web tool even after it was taken away. Refuse and push them to answer. */
@@ -558,6 +627,8 @@ export const runAssistantTurn = async (options: AssistantTurnOptions): Promise<A
     }
     contents.push({ role: 'user', parts: responseParts });
   }
+
+  if (usedTools) onStatus?.('Writing the answer…');
 
   /* The model called tools but wrote nothing: ask once more with no tools, so the user gets an answer. */
   if (!fullText.trim() && usedTools) {
@@ -697,11 +768,14 @@ export const generateSettingsJSON = async (description: string, languageCode: st
  */
 export const embedTexts = async (texts: string[], kind: 'document' | 'query' = 'document'): Promise<number[][]> => {
   if (texts.length === 0) return [];
-  return callGeminiWithRetry(
-    async () => {
+  const model = getEmbeddingModelId();
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const lock = await embedQueue.wait();
+    try {
       const ai = getTextClient();
       const response = await ai.models.embedContent({
-        model: EMBEDDING_MODEL_ID,
+        model,
         contents: texts,
         config: {
           taskType: kind === 'query' ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT',
@@ -712,12 +786,22 @@ export const embedTexts = async (texts: string[], kind: 'document' | 'query' = '
       if (vectors.length !== texts.length || vectors.some((vector) => vector.length === 0)) {
         throw new Error('The embedding model returned no numbers.');
       }
+      quotasService.recordUsage({ modelId: model, role: 'aiAssistant', task: 'Embedding', status: 'success' });
       return vectors;
-    },
-    'aiAssistant',
-    2,
-    1500
-  );
+    } catch (error) {
+      lastError = error;
+      quotasService.reportError(model, error);
+      const text = String((error as Error)?.message || error);
+      const isQuota = /429|RESOURCE_EXHAUSTED|quota/i.test(text);
+      const isMissing = /404|NOT_FOUND|not found/i.test(text);
+      if (!isQuota && !isMissing) throw new Error(explainGeminiError(error, 'text'));
+    } finally {
+      lock.release();
+    }
+    /* The free tier limit per minute: wait a little, then try the same request once more. */
+    await sleep(4000);
+  }
+  throw new Error(explainGeminiError(lastError, 'text'));
 };
 
 export const splitTextIntoChunks = (text: string, maxChars = 5000): string[] => {

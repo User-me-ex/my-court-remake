@@ -260,6 +260,8 @@ export interface AppSettings {
     liveVoice: RoleModelPreference;
   };
   summaryModelManual: boolean;
+  /* The model that turns long documents into numbers (embeddings) for search. */
+  embeddingModel: string;
   isMemoryEnabled: boolean;
   isTemporaryChat: boolean;
   customPrompts: {

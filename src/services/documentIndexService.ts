@@ -15,21 +15,23 @@
 import type { UploadedDocument } from '../types';
 import { storageService } from './localStorageService';
 import { deleteValue, getValue, setValue } from './sqliteService';
-import { embedTexts } from './geminiService';
-import { DOC_INDEX_KEY_PREFIX, EMBEDDING_MODEL_ID, MIN_INDEX_CHARS } from '../constants';
+import { embedTexts, getEmbeddingModelId } from './geminiService';
+import { DOC_INDEX_KEY_PREFIX, MIN_INDEX_CHARS } from '../constants';
 
 /** Size of one indexed part, in characters. */
 export const INDEX_PART_CHARS = 2000;
 /** Two parts share this many characters, so a fact cut at an edge is still in one part. */
 export const INDEX_OVERLAP_CHARS = 200;
 /** Parts sent to the embedding model in one request. */
-const PARTS_PER_REQUEST = 4;
+const PARTS_PER_REQUEST = 8;
 /** One call indexes at most this many parts, so the answer is not blocked too long. */
-const PARTS_PER_CALL_MAX = 40;
+const PARTS_PER_CALL_MAX = 200;
 /** Pause between embedding requests, to stay inside the free tier limit of tokens per minute. */
-const EMBED_REQUEST_GAP_MS = 5000;
-/** Wait once more after this pause when the free tier limit is reached. */
-const QUOTA_RETRY_WAIT_MS = 30000;
+const EMBED_REQUEST_GAP_MS = 2500;
+/** Slowest pause the free tier limit can push the work to. */
+const EMBED_REQUEST_GAP_MAX_MS = 15000;
+/** Wait after this pause when the free tier limit is reached, before one more try. */
+const QUOTA_RETRY_WAIT_MS = 12000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -121,7 +123,8 @@ export const splitForIndex = (text: string): { s: number; e: number }[] => {
 
 export const getDocumentIndex = (documentId: string): DocumentIndex | null => {
   const index = getValue<DocumentIndex>(indexKey(documentId));
-  if (!index || index.version !== 1 || index.model !== EMBEDDING_MODEL_ID || !Array.isArray(index.parts)) return null;
+  /* An index made with another embedding model is not used; it is built again. */
+  if (!index || index.version !== 1 || index.model !== getEmbeddingModelId() || !Array.isArray(index.parts)) return null;
   return index;
 };
 
@@ -161,15 +164,18 @@ export const embedDocument = async (doc: UploadedDocument): Promise<EmbedOutcome
   const todo = spans.filter((span) => !done.has(span.s)).slice(0, PARTS_PER_CALL_MAX);
   let stopped: string | null = null;
 
+  /* The pause grows only when the free tier limit is reached, so the work runs fast when it can. */
+  let gap = EMBED_REQUEST_GAP_MS;
   for (let index = 0; index < todo.length; index += PARTS_PER_REQUEST) {
     const batch = todo.slice(index, index + PARTS_PER_REQUEST);
-    if (parts.length > 0) await sleep(EMBED_REQUEST_GAP_MS);
+    if (parts.length > 0 || index > 0) await sleep(gap);
     let vectors: number[][] | null = null;
     try {
       vectors = await embedTexts(batch.map((span) => text.slice(span.s, span.e)), 'document');
     } catch (error) {
-      /* The free tier has a limit per minute: wait once, then try the same batch again. */
+      /* The free tier has a limit per minute: make the pause longer, wait, then try the same batch again. */
       if (isQuotaError(error)) {
+        gap = Math.min(gap * 2, EMBED_REQUEST_GAP_MAX_MS);
         await sleep(QUOTA_RETRY_WAIT_MS);
         try {
           vectors = await embedTexts(batch.map((span) => text.slice(span.s, span.e)), 'document');
@@ -197,7 +203,7 @@ export const embedDocument = async (doc: UploadedDocument): Promise<EmbedOutcome
   parts.sort((a, b) => a.s - b.s);
   const index: DocumentIndex = {
     version: 1,
-    model: EMBEDDING_MODEL_ID,
+    model: getEmbeddingModelId(),
     dimension: parts[0] ? fromBase64(parts[0].v).length : 0,
     textLength: text.length,
     stamp: textStamp(text),

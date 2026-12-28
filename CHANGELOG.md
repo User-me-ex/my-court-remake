@@ -13,9 +13,18 @@ All notable changes to this project are listed here. The format follows
   `searchDocuments` finds the best parts for a question. A short file is still read directly.
   The index is removed with the document.
 - A reply is never empty after many tool rounds: one plain request runs when no text came back.
+- A temporary status in the chat: while the assistant works, the chat bubble says what it does
+  ("Thinking…", "Reading documents…", "Indexing documents…", "Writing the answer…"). The text
+  is not saved.
+- The embedding model is a setting (Settings > AI & Models). The list comes from the API
+  `/models` address, like the chat models. Embedding models stay out of the chat pickers.
 
 ### Changed
 
+- Document indexing is faster: 8 parts in one embedding request, a shorter pause between
+  requests, a separate request budget for embeddings, and up to 200 parts in one tool call.
+  A 255,565-character file indexed in 67 s instead of 164 s, with no free tier error.
+- A search after indexing no longer waits behind chat requests, so it answers in under 1 s.
 - `fabric` from 6.9.1 to 7.4.0. Version 6 has a known stored XSS bug in SVG export.
 - `pdfjs-dist` from 4.5.136 to 6.5.438. It no longer needs the optional `canvas` build that
   carried the vulnerable `tar` package.

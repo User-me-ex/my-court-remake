@@ -25,6 +25,8 @@ documents, Chats today), and two buttons that open Chat and the Editor.
 - A temporary chat mode that saves nothing.
 - Memories: the assistant can save a fact and use it later.
 - Model picker, and a live voice button.
+- A short status in the chat bubble while the assistant works, for example "Reading documents…"
+  or "Indexing documents…". It is only shown, never saved.
 
 ### Editor
 
@@ -43,7 +45,8 @@ documents, Chats today), and two buttons that open Chat and the Editor.
 - A long document (about 100 pages or more) or a task across many documents: the AI builds a
   search index (embeddings) and finds the best parts with `searchDocuments`, instead of reading
   the whole file. A short file is read directly. The index lives in the app database and is
-  removed with the document.
+  removed with the document. The embedding model is chosen in Settings, AI & Models; the list
+  comes from the API `/models` address and includes the embedding models.
 - Page documents appear here too, and can be opened in the Editor.
 
 ### Daily Summary

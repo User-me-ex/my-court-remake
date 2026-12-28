@@ -10,7 +10,7 @@
  * 3. The user can press Refresh in Settings to fetch again.
  */
 
-import { AVAILABLE_MODELS, DEFAULT_LIVE_MODEL_ID, DEFAULT_MODEL_ID, type ModelInfo } from '../constants';
+import { AVAILABLE_MODELS, AVAILABLE_EMBEDDING_MODELS, DEFAULT_LIVE_MODEL_ID, DEFAULT_MODEL_ID, type ModelInfo } from '../constants';
 import { getApiKey, onApiKeyChange } from '../config';
 import { getValue, setValue } from './sqliteService';
 import { explainGeminiError } from './errorText';
@@ -23,6 +23,8 @@ const MODEL_LIST_TIMEOUT_MS = 15000;
 
 export interface ModelCache {
   models: ModelInfo[];
+  /* Embedding models from the same /models list. Kept apart, so they never show as chat models. */
+  embeddingModels?: ModelInfo[];
   fetchedAt: number;
 }
 
@@ -30,13 +32,15 @@ type Listener = (state: ModelState) => void;
 
 export interface ModelState {
   models: ModelInfo[];
+  embeddingModels: ModelInfo[];
   fetchedAt: number | null;
   isLoading: boolean;
   error: string | null;
 }
 
-/* Words that mark a model as not useful for chat or voice. */
-const SKIP_WORDS = ['embedding', 'aqa', 'imagen', 'veo', 'lyria', 'tts', 'image', 'translate', 'transcribe', 'computer-use', 'robotics', 'deep-research'];
+/* Words that mark a model as not useful for chat or voice. Embedding models are kept in their own list. */
+const SKIP_WORDS = ['aqa', 'imagen', 'veo', 'lyria', 'tts', 'image', 'translate', 'transcribe', 'computer-use', 'robotics', 'deep-research'];
+const EMBEDDING_WORD = 'embedding';
 
 const readCache = (): ModelCache | null => {
   try {
@@ -75,6 +79,7 @@ export const parseApiModels = (payload: { models?: ApiModel[] }): ModelInfo[] =>
   for (const item of payload.models || []) {
     const id = String(item.name || '').replace(/^models\//, '');
     if (!id || !id.includes('gemini')) continue;
+    if (id.toLowerCase().includes(EMBEDDING_WORD)) continue;
     if (SKIP_WORDS.some((word) => id.toLowerCase().includes(word))) continue;
     const methods = item.supportedGenerationMethods || [];
     const live = methods.includes('bidiGenerateContent');
@@ -94,9 +99,31 @@ export const parseApiModels = (payload: { models?: ApiModel[] }): ModelInfo[] =>
   return models;
 };
 
+/** Pick the embedding models out of the same API answer. */
+export const parseEmbeddingModels = (payload: { models?: ApiModel[] }): ModelInfo[] => {
+  const models: ModelInfo[] = [];
+  for (const item of payload.models || []) {
+    const id = String(item.name || '').replace(/^models\//, '');
+    if (!id || !id.toLowerCase().includes(EMBEDDING_WORD)) continue;
+    const methods = item.supportedGenerationMethods || [];
+    if (!methods.includes('embedContent')) continue;
+    models.push({
+      id,
+      label: item.displayName || prettify(id),
+      description: item.description || 'Embedding model.',
+      tier: tierFor(id),
+      tags: ['Embedding'],
+      capabilities: { text: false, live: false, audio: false, vision: false, embedding: true },
+    });
+  }
+  return models;
+};
+
 const cache = readCache();
 let state: ModelState = {
   models: cache?.models || AVAILABLE_MODELS,
+  embeddingModels:
+    cache?.embeddingModels && cache.embeddingModels.length > 0 ? cache.embeddingModels : AVAILABLE_EMBEDDING_MODELS,
   fetchedAt: cache?.fetchedAt ?? null,
   isLoading: false,
   error: null,
@@ -117,6 +144,9 @@ export const getModelById = (id: string | undefined): ModelInfo | undefined =>
 
 export const getModelsFor = (mode: 'text' | 'live'): ModelInfo[] =>
   state.models.filter((model) => (mode === 'live' ? model.capabilities.live : model.capabilities.text));
+
+export const getEmbeddingModels = (): ModelInfo[] =>
+  state.embeddingModels.length > 0 ? state.embeddingModels : AVAILABLE_EMBEDDING_MODELS;
 
 export const getDefaultModelId = (mode: 'text' | 'live'): string =>
   mode === 'live' ? DEFAULT_LIVE_MODEL_ID : DEFAULT_MODEL_ID;
@@ -165,9 +195,11 @@ export const refreshModels = async (): Promise<ModelState> => {
       const payload = await response.json();
       const models = parseApiModels(payload);
       if (models.length === 0) throw new Error('The model list was empty.');
+      const parsedEmbedding = parseEmbeddingModels(payload);
+      const embeddingModels = parsedEmbedding.length > 0 ? parsedEmbedding : AVAILABLE_EMBEDDING_MODELS;
       const fetchedAt = Date.now();
-      setValue<ModelCache>(CACHE_KEY, { models, fetchedAt });
-      state = { models, fetchedAt, isLoading: false, error: null };
+      setValue<ModelCache>(CACHE_KEY, { models, embeddingModels, fetchedAt });
+      state = { models, embeddingModels, fetchedAt, isLoading: false, error: null };
     } catch (error) {
       state = { ...state, isLoading: false, error: explainGeminiError(error, 'models') };
     } finally {
@@ -187,7 +219,15 @@ export const refreshModels = async (): Promise<ModelState> => {
  */
 export const initModels = (): void => {
   const cached = readCache();
-  if (cached) state = { ...state, models: cached.models, fetchedAt: cached.fetchedAt };
+  if (cached) {
+    state = {
+      ...state,
+      models: cached.models,
+      embeddingModels:
+        cached.embeddingModels && cached.embeddingModels.length > 0 ? cached.embeddingModels : AVAILABLE_EMBEDDING_MODELS,
+      fetchedAt: cached.fetchedAt,
+    };
+  }
   notify();
   /* Fetch again when a key exists, even if the cache is fresh, so new models appear. */
   if (getApiKey()) void refreshModels();
