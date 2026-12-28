@@ -14,16 +14,18 @@ new name is chosen.
 AI coding tools wrote most of this code, and AI tools also wrote the tests and the documentation.
 The tools that took part in this project:
 
-- **Freebuff** ([freebuff.com](https://freebuff.com)): a free AI coding tool. Its agent, Buffy, wrote
-  most of the recent changes.
-- **Google Antigravity** ([antigravity.google](https://antigravity.google)): Google's agent platform,
-  as an app, a command-line program and editor extensions.
-- **OpenCode** ([opencode.ai](https://opencode.ai)): an open source coding agent for the terminal,
-  the desktop and your own scripts. It works with many model providers.
-- **9Router** ([9router.com](https://9router.com)): a local router that sends one OpenAI-style
-  request to many AI providers and models, with fallback when a limit is reached. Coding tools
-  point at it for other APIs and models.
-- **Gemini**: the model that the app itself calls for its AI features.
+- **Freebuff** ([https://freebuff.com](https://freebuff.com)): a free AI coding tool. Its agent,
+  Buffy, wrote most of the recent changes.
+- **Google Antigravity** ([https://antigravity.google](https://antigravity.google)): Google's agent
+  platform, as an app, a command-line program and editor extensions.
+- **OpenCode** ([https://opencode.ai](https://opencode.ai)): an open source coding agent for the
+  terminal, the desktop and your own scripts. It works with many model providers.
+- **9Router** ([https://9router.com](https://9router.com), source code on
+  [github.com/decolua/9router](https://github.com/decolua/9router)): a local router that sends one
+  OpenAI-style request to many AI providers and models, with fallback when a limit is reached.
+  Coding tools point at it for other APIs and models.
+- **Gemini** ([https://ai.google.dev/gemini-api](https://ai.google.dev/gemini-api)): the model that
+  the app itself calls for its AI features.
 
 These tools are not needed to run the app. Read the code before you trust it with important work,
 and test every change. The app is a helper, not a lawyer: it can be wrong.
