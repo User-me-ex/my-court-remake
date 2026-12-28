@@ -9,6 +9,12 @@ cloud storage.
 Note: the app name shown on screen ("My Court") and the file names are old. They will change when a
 new name is chosen.
 
+## Made with AI
+
+AI coding tools wrote most of this code, and AI tools also wrote the tests and the documentation.
+Read the code before you trust it with important work, and test every change. The app is a helper,
+not a lawyer: it can be wrong.
+
 ## What it does
 
 - **Home**: a short start page.

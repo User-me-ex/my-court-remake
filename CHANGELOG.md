@@ -25,6 +25,7 @@ All notable changes to this project are listed here. The format follows
   requests, a separate request budget for embeddings, and up to 200 parts in one tool call.
   A 255,565-character file indexed in 67 s instead of 164 s, with no free tier error.
 - A search after indexing no longer waits behind chat requests, so it answers in under 1 s.
+- The README says that AI coding tools wrote most of the code, the tests and the documentation.
 - `fabric` from 6.9.1 to 7.4.0. Version 6 has a known stored XSS bug in SVG export.
 - `pdfjs-dist` from 4.5.136 to 6.5.438. It no longer needs the optional `canvas` build that
   carried the vulnerable `tar` package.
