@@ -68,9 +68,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # This check needs the dependency graph. Turn it on in the repository settings:
-      # Settings > Code security > Dependency graph. Then remove continue-on-error.
+      # This check uses the dependency graph of the repository (Settings > Code security).
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        continue-on-error: true
         with:
           fail-on-severity: high

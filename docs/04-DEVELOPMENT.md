@@ -87,8 +87,8 @@ These are switches in the repository settings, not files. The workflow files exp
 | Branch protection on `main` | Settings > Rules | No direct push, one approval, checks must pass |
 | Two-factor login | Your account settings | Protects the repository and the release |
 
-After the dependency graph is on, remove `continue-on-error` from the dependency review step in
-`.github/workflows/ci.yml`. The check then blocks a pull request that adds a bad dependency.
+The dependency review step blocks a pull request that adds a dependency with a high bug. It runs
+on the pull requests now. If it fails with a permission error, check the dependency graph setting.
 
 ## Workflows
 
