@@ -91,3 +91,15 @@ export const DEFAULT_VOICE_NAME = 'Aoede';
 export const GEMINI_VOICES = ['Aoede', 'Charon', 'Fenrir', 'Kore', 'Lyra', 'Puck', 'Leda', 'Orus', 'Zephyr', 'Brian', 'Lily', 'Jessie', 'Guy', 'Serena', 'Daniel'];
 
 export type CaseDifficulty = 'easy' | 'normal' | 'hard';
+
+/** A document above this size (about 100 printed pages) is searched with embeddings, not read whole. */
+export const BIG_DOCUMENT_CHARS = 200000;
+
+/** The smallest document that is worth indexing with embeddings. */
+export const MIN_INDEX_CHARS = 20000;
+
+/** Key prefix for one document's embedding index in the app database. */
+export const DOC_INDEX_KEY_PREFIX = 'doc_index:';
+
+/** The Gemini model that turns text into numbers (embeddings). */
+export const EMBEDDING_MODEL_ID = 'gemini-embedding-001';

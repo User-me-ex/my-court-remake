@@ -6,6 +6,14 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Embeddings for long uploaded documents. Two new assistant tools: `embedDocuments` cuts a long
+  file (about 100 pages or more) into parts and saves the numbers in the app database;
+  `searchDocuments` finds the best parts for a question. A short file is still read directly.
+  The index is removed with the document.
+- A reply is never empty after many tool rounds: one plain request runs when no text came back.
+
 ### Changed
 
 - `fabric` from 6.9.1 to 7.4.0. Version 6 has a known stored XSS bug in SVG export.

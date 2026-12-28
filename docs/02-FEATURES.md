@@ -40,6 +40,10 @@ documents, Chats today), and two buttons that open Chat and the Editor.
 
 - Upload files: PDF, images and text. The app reads the text so the AI can use it.
 - Search the list, open a document, download it again, or delete it.
+- A long document (about 100 pages or more) or a task across many documents: the AI builds a
+  search index (embeddings) and finds the best parts with `searchDocuments`, instead of reading
+  the whole file. A short file is read directly. The index lives in the app database and is
+  removed with the document.
 - Page documents appear here too, and can be opened in the Editor.
 
 ### Daily Summary

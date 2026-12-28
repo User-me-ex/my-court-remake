@@ -38,6 +38,7 @@ There is one server process. It serves the app and both APIs on one port.
 | `memoryService.ts` | The two memory tools: save a fact, forget a fact. |
 | `pageDocTools.ts` | Tools for the page documents (create, edit pages, add or change objects). |
 | `uploadedDocumentTools.ts` | Tools that list and read uploaded documents. |
+| `documentIndexService.ts` | Embeddings for long documents: cut the text into parts, save the numbers in the database, and find the best parts for a question. |
 | `evidenceTools.ts` | Tools that list and read attachments. The interface calls them attachments. |
 | `appTools.ts` | Tools that change settings, theme, language and locks; helpers to read settings. |
 | `webService.ts` | Calls the server web reader for search and page fetch. |

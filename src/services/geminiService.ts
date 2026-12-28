@@ -1,6 +1,6 @@
 import { GoogleGenAI, FunctionDeclaration, Modality } from '@google/genai';
 import type { AppView, ChatMessage, UserProfile, AppSettings } from '../types';
-import { MAX_HISTORY_MESSAGES, AI_RESPONSE_TIMEOUT, MAX_OUTPUT_TOKENS, REQUEST_WINDOW_MS, MAX_REQUESTS_PER_WINDOW, DEFAULT_MODEL_ID, DEFAULT_LIVE_MODEL_ID } from '../constants';
+import { MAX_HISTORY_MESSAGES, AI_RESPONSE_TIMEOUT, MAX_OUTPUT_TOKENS, REQUEST_WINDOW_MS, MAX_REQUESTS_PER_WINDOW, DEFAULT_MODEL_ID, DEFAULT_LIVE_MODEL_ID, EMBEDDING_MODEL_ID } from '../constants';
 import { getAllModels, getModelById, getModelsFor } from './modelsService';
 import { explainGeminiError } from './errorText';
 import { searchWeb, readPage, linksIn, cleanQuery } from './webService';
@@ -538,7 +538,7 @@ export const runAssistantTurn = async (options: AssistantTurnOptions): Promise<A
         outcome = await runTool(call);
         actions.push(`${call.name}: ${outcome.result.split('\n')[0]}`);
         /* Reading an uploaded document is document reading: the rest of the turn uses the default model. */
-        if (call.name === 'readUploadedDocument' || call.name === 'listUploadedDocuments') activeRole = 'global';
+        if (['readUploadedDocument', 'listUploadedDocuments', 'embedDocuments', 'searchDocuments'].includes(call.name)) activeRole = 'global';
       }
       if (isWebCall && !webUsed) {
         webUsed = true;
@@ -563,6 +563,23 @@ export const runAssistantTurn = async (options: AssistantTurnOptions): Promise<A
   if (!fullText.trim() && usedTools) {
     const closing = await runRound(2, false);
     fullText += closing.roundText;
+  }
+  /* Many tool rounds can end with no text. Ask once without tools, so the user never gets an empty reply. */
+  if (!fullText.trim() && usedTools) {
+    fullText += await callGeminiWithRetry(
+      async (model) => {
+        const ai = getTextClient();
+        const response = await ai.models.generateContent({
+          model: model || DEFAULT_MODEL_ID,
+          contents,
+          config: { systemInstruction: instruction, maxOutputTokens: MAX_OUTPUT_TOKENS },
+        });
+        return response.text || '';
+      },
+      activeRole,
+      2,
+      1500
+    );
   }
 
   return { text: fullText, actions };
@@ -671,6 +688,36 @@ export const generateSettingsJSON = async (description: string, languageCode: st
     );
     return tryParseJsonModelOutput<Partial<AppSettings>>(response.text || '');
   });
+};
+
+/**
+ * Turn text into numbers (embeddings) with the Gemini embedding model.
+ * Documents use RETRIEVAL_DOCUMENT and a search question uses RETRIEVAL_QUERY,
+ * because that pair gives the best match.
+ */
+export const embedTexts = async (texts: string[], kind: 'document' | 'query' = 'document'): Promise<number[][]> => {
+  if (texts.length === 0) return [];
+  return callGeminiWithRetry(
+    async () => {
+      const ai = getTextClient();
+      const response = await ai.models.embedContent({
+        model: EMBEDDING_MODEL_ID,
+        contents: texts,
+        config: {
+          taskType: kind === 'query' ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT',
+          outputDimensionality: 768,
+        },
+      });
+      const vectors = (response.embeddings || []).map((item) => item.values || []);
+      if (vectors.length !== texts.length || vectors.some((vector) => vector.length === 0)) {
+        throw new Error('The embedding model returned no numbers.');
+      }
+      return vectors;
+    },
+    'aiAssistant',
+    2,
+    1500
+  );
 };
 
 export const splitTextIntoChunks = (text: string, maxChars = 5000): string[] => {

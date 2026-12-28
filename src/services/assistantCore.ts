@@ -19,6 +19,7 @@ import {
 } from './pageDocTools';
 import { getEvidenceEntries, listEvidenceText, readEvidence } from './evidenceTools';
 import { listUploadedDocumentsText, readUploadedDocument } from './uploadedDocumentTools';
+import { embedDocuments, searchDocuments } from './documentIndexService';
 import { uploadedDocumentTypeLabel } from './documentIngest';
 import { downloadPageDocFile, type ExportFormat } from './documentExport';
 import { memoryService } from './memoryService';
@@ -335,6 +336,27 @@ export const readUploadedDocumentTool = tool(
   }
 );
 
+export const embedDocumentsTool = tool(
+  'embedDocuments',
+  'Build a search index (embeddings) for uploaded documents. Use it for a long document (about 100 pages or 200,000 characters or more) or for a task across many documents. Give a documentId or name to index one document, or no argument to index all long documents. A short document is not indexed: read it with readUploadedDocument.',
+  {
+    documentId: { type: Type.STRING, description: 'One uploaded document id. Leave empty for all long documents.' },
+    name: { type: Type.STRING, description: 'Optional file name when you have no id.' },
+  }
+);
+
+export const searchDocumentsTool = tool(
+  'searchDocuments',
+  'Search inside the indexed uploaded documents by meaning (embeddings). It returns the best parts with the document name, character range and about page number. Use it on long documents or many documents instead of reading them whole, after embedDocuments. For exact words or more of a file, call readUploadedDocument with the returned documentId and startChar.',
+  {
+    query: { type: Type.STRING, description: 'What to look for, in a few clear words or one sentence.' },
+    documentId: { type: Type.STRING, description: 'Optional: search only this document id.' },
+    name: { type: Type.STRING, description: 'Optional: search only documents whose name includes this text.' },
+    limit: { type: Type.NUMBER, description: 'How many parts to return. Default 5, maximum 12.' },
+  },
+  ['query']
+);
+
 export const searchAppTool = tool(
   'searchApp',
   'Search across notes, conversations and documents in one call.',
@@ -595,6 +617,8 @@ export const ASSISTANT_TOOLS: FunctionDeclaration[] = [
   readEvidenceTool,
   listUploadedDocumentsTool,
   readUploadedDocumentTool,
+  embedDocumentsTool,
+  searchDocumentsTool,
   searchAppTool,
   webSearchTool,
   webFetchTool,
@@ -794,6 +818,21 @@ const runAssistantTool = async (
     case 'readUploadedDocument': {
       const outcome = readUploadedDocument(args);
       return { result: outcome.result, ...(outcome.images ? { images: outcome.images } : {}) };
+    }
+
+    case 'embedDocuments': {
+      const outcome = await embedDocuments(args);
+      return { result: outcome.result, changed: outcome.changed };
+    }
+
+    case 'searchDocuments': {
+      const outcome = await searchDocuments({
+        query: str('query'),
+        documentId: str('documentId') || undefined,
+        name: str('name') || undefined,
+        limit: Number(args.limit) || undefined,
+      });
+      return { result: outcome.result };
     }
 
     case 'createPageDocument': {
@@ -1452,6 +1491,7 @@ export const buildAssistantInstruction = (context: AssistantContext): string => 
     'You can also list, read, create and edit the user\'s page documents (pages with text boxes, shapes, lines and images). Use listPageDocuments to find the document id first, then addPageObject or updatePageObject to build or change it. After changing a page document, tell the user it is in the Editor. readPageDocument gives the full text of every object; for long documents call it again with a higher startChar until it says this is the end.',
     'The Documents screen also holds images attached to conversations (listEvidence, readEvidence). When the user asks about an attached image, call listEvidence and then readEvidence so the image is shown to you, and answer from what you see.',
     'The user can upload official documents in the Documents screen: PDFs, images, text files, Word documents, spreadsheets and presentations. When the user asks about an uploaded document, call listUploadedDocuments and then readUploadedDocument. Extracted text is returned in the tool result, and images, PDFs or original Office files are attached for you to view directly. For long extracted text call readUploadedDocument again with a higher startChar until it says this is the end. Never say you cannot read uploaded files: list and read them with the tools.',
+    'Big document tasks: when one uploaded document is about 100 pages or more (200,000 characters or more), or the task needs many documents at once, call embedDocuments for that document (or with no id for all long documents). Then call searchDocuments with short queries to find the best parts (at most two searches for one question, then answer from what you got), and call readUploadedDocument with the returned documentId and startChar when you need exact words or more text. For a normal or short file do not use embeddings: call readUploadedDocument directly. If searchDocuments says a document is not indexed, call embedDocuments first.',
     'When the user asks about current news or facts, search the web once and read the best page, then answer.',
     'Keep each search short, three to six words. Do not repeat the same search.',
     'When the user gives a link, read that page and answer from its text.',

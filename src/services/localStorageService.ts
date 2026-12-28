@@ -1,8 +1,9 @@
 import type { HistoryItem, Note, UserProfile, AppSettings, CharacterVoiceConfig, PageDoc, UploadedDocument, DailyActivityInput, DailyActivityStore } from '../types';
-import { DEFAULT_LIVE_MODEL_ID, DEFAULT_MODEL_ID } from '../constants';
+import { DEFAULT_LIVE_MODEL_ID, DEFAULT_MODEL_ID, DOC_INDEX_KEY_PREFIX } from '../constants';
 import { getAllModels, getModelById } from './modelsService';
 import {
   deleteNoteRow,
+  deleteValue,
   getNoteRows,
   getValue,
   isDatabaseReady,
@@ -360,6 +361,8 @@ export const storageService = {
   deleteUploadedDocument(id: string): void {
     const docs = get<UploadedDocument[]>('uploaded_documents') || [];
     set('uploaded_documents', docs.filter((doc) => doc.id !== id));
+    /* The search index of that document has no use now. */
+    deleteValue(`${DOC_INDEX_KEY_PREFIX}${id}`);
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('mycourt-data-changed'));
   },
 

@@ -1,4 +1,6 @@
 import type { UploadedDocument } from '../types';
+import { BIG_DOCUMENT_CHARS } from '../constants';
+import { getDocumentIndex } from './documentIndexService';
 import { storageService } from './localStorageService';
 import type { EvidenceImage } from './evidenceTools';
 import {
@@ -20,8 +22,14 @@ export interface UploadedDocumentReadOutcome {
 
 const listLine = (doc: UploadedDocument): string => {
   const pages = doc.pageCount ? `, ${doc.pageCount} pages` : '';
+  const index = doc.extractedText ? getDocumentIndex(doc.id) : null;
+  const searchInfo = index
+    ? `, indexed in ${index.parts.length} parts for searchDocuments`
+    : doc.extractedText && doc.extractedText.length >= BIG_DOCUMENT_CHARS
+      ? ', long file: call embedDocuments then searchDocuments instead of reading it whole'
+      : '';
   const textInfo = doc.extractedText
-    ? `, ${doc.extractedText.length.toLocaleString()} characters extracted`
+    ? `, ${doc.extractedText.length.toLocaleString()} characters extracted${searchInfo}`
     : isImageMimeType(doc.mimeType)
       ? ', image'
       : ', original available for direct reading';
@@ -48,7 +56,7 @@ export const listUploadedDocumentsText = (query?: string): string => {
   return docs.map(listLine).join('\n');
 };
 
-const findUploadedDocument = (args: Record<string, unknown>): UploadedDocument | null => {
+export const findUploadedDocument = (args: Record<string, unknown>): UploadedDocument | null => {
   const id = String(args?.documentId ?? args?.fileId ?? args?.id ?? '').trim();
   const name = String(args?.name ?? args?.query ?? '').trim().toLowerCase();
   const docs = storageService.getUploadedDocuments();
@@ -94,13 +102,19 @@ export const readUploadedDocument = (args: Record<string, unknown>): UploadedDoc
   if (text.length > 0) {
     const part = text.slice(start, start + TEXT_CHUNK_SIZE);
     const end = start + part.length;
+    const longFileNote =
+      start === 0 && text.length >= BIG_DOCUMENT_CHARS
+        ? `\nThis file is long (${text.length.toLocaleString()} characters, about ${Math.round(
+            text.length / 2000
+          )} pages). For a question about a few points, call embedDocuments once and then searchDocuments; for exact or wide reading, call readUploadedDocument again with a higher startChar.`
+        : '';
     return {
       ok: true,
       result: `${header}${attachedOriginal ? ' The original file is also attached to this tool result.' : ''} Extracted text, characters ${start}-${end} of ${text.length}:\n${part}\n${
         end < text.length
           ? 'Call readUploadedDocument again with a higher startChar to read more of this document.'
           : 'This is the end of the extracted text.'
-      }`,
+      }${longFileNote}`,
       ...(images.length > 0 ? { images } : {}),
     };
   }
