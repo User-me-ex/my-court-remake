@@ -89,8 +89,7 @@ checkbox:
 11. Page documents
 12. Uploaded documents
 
-**Backup file name** is optional. The file is saved as that name, with `.json` on the end. With no
-name it gets `mycourt_backup_<time>`.
+**Backup file name** is needed. The file is saved as that name, with `.json` on the end (`mycourt_backup_<time>` is no longer used). The Export button stays grey until the name has at least one letter or number. Characters that Windows refuses in a name, such as `/ \ : * ? " < > |`, become a space, and the name is cut at 60 characters.
 
 **Backup password** is optional. With a password, the file is locked, and the name gets
 `.encrypted.json` on the end.

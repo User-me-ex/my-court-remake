@@ -194,17 +194,22 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
   };
 
   /** A clean file name: letters, numbers, spaces, dash and underscore only. */
-  const backupFileName = (extension: string): string => {
-    const clean = backupName
+  const cleanBackupName = (): string =>
+    backupName
       .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 60);
-    return `${clean || `mycourt_backup_${Date.now()}`}${extension}`;
-  };
+
+  const backupFileName = (extension: string): string => `${cleanBackupName()}${extension}`;
+  const backupNameReady = cleanBackupName().length > 0;
 
   const exportData = async () => {
     if (!someSectionsChosen) return;
+    if (!backupNameReady) {
+      setExportMessage('Type a name for the backup file first.');
+      return;
+    }
     const json = storageService.exportAllData(exportSections);
     const parts = `${exportSections.length} of ${BACKUP_SECTIONS.length} parts`;
     if (backupPassword.trim()) {
@@ -646,17 +651,18 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
             </div>
             <div className="mt-3">
               <label className="block text-xs font-bold uppercase text-gray-500 dark:text-gray-400" htmlFor="backup-name">
-                Backup file name (optional)
+                Backup file name (needed)
               </label>
               <input
                 id="backup-name"
                 value={backupName}
                 onChange={(event) => setBackupName(event.target.value)}
                 placeholder="For example case-notes-december"
+                required
                 className="mt-1 w-full max-w-sm rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
               />
               <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
-                The file is saved as this name. With no name, it gets the date and time.
+                The file is saved as this name, so you can find it again. Type a name to turn on Export.
               </p>
             </div>
             <div className="mt-3">
@@ -680,7 +686,8 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 onClick={() => void exportData()}
-                disabled={!someSectionsChosen}
+                disabled={!someSectionsChosen || !backupNameReady}
+                title={backupNameReady ? undefined : 'Type a name for the backup file first.'}
                 className="rounded-lg border border-gray-200 dark:border-slate-700 px-4 py-2 text-sm font-semibold disabled:opacity-50"
               >
                 {backupPassword.trim() ? 'Export locked backup' : 'Export JSON backup'}

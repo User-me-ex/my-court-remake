@@ -18,7 +18,7 @@ All notable changes to this project are listed here. The format follows
   is not saved.
 - The embedding model is a setting (Settings > AI & Models). The list comes from the API
   `/models` address, like the chat models. Embedding models stay out of the chat pickers.
-- A locked backup: the user can give the backup a name and a password. The file is sealed with
+- A locked backup: the user gives the backup a name (Export stays off until then) and can add a password. The file is sealed with
   AES-256-GCM under a PBKDF2-SHA-256 key (310,000 rounds, random salt) and saved as
   `<name>.encrypted.json`. A locked file asks for its password before the import, and a wrong
   password changes nothing. The password is not saved.
