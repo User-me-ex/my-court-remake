@@ -71,7 +71,9 @@ There is one server process. It serves the app and both APIs on one port.
 - It listens on `127.0.0.1` only. Other computers cannot open it. Set `HOST` to change this on purpose.
 - Every request must name the app in the `Host` header, and every change must come from the app's
   own page. A random web page cannot read or change your data through the browser.
-- Every answer carries security headers, including a Content Security Policy.
+- Every answer carries security headers, including a Content Security Policy. The policy allows
+  inline scripts and `eval` in the development server only; the built app allows neither.
+- A saved note is cleaned before it goes into the Editor (`src/utils/sanitizeHtml.ts`).
 - Static files are served from `dist/` only. Paths that point outside it are refused.
 
 ## Startup order

@@ -4,6 +4,7 @@ import { readEditorUi, storageService, writeEditorUi } from '../services/localSt
 import { runAssistantTurn } from '../services/geminiService';
 import { clearAssistantHandlers, setAssistantHandlers } from '../services/assistantCore';
 import { requestOpenPageDocument } from '../services/appEvents';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { LinkifiedText } from './LinkifiedText';
 import { getModelForRole, getModelLabel } from '../services/geminiService';
 import { ConfirmationModal } from './ConfirmationModal';
@@ -30,7 +31,7 @@ interface LibraryItem {
 
 const plainText = (html: string): string => {
   const div = document.createElement('div');
-  div.innerHTML = html;
+  div.innerHTML = sanitizeHtml(html);
   return (div.textContent || '').replace(/\s+/g, ' ').trim();
 };
 
@@ -227,7 +228,7 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ settings, language, 
   }, [persist, settings.autosaveNotesDelayMs, settings.isAutosaveNotesEnabled]);
 
   useEffect(() => {
-    if (editorRef.current && activeNote) editorRef.current.innerHTML = activeNote.content || '<p></p>';
+    if (editorRef.current && activeNote) editorRef.current.innerHTML = sanitizeHtml(activeNote.content || '') || '<p></p>';
   }, [activeId]);
 
   useEffect(() => {
@@ -243,14 +244,15 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ settings, language, 
       setNotes([...stored].sort((a, b) => b.lastModified - a.lastModified));
       const target = activeId ? stored.find((n) => n.id === activeId) : null;
       if (target) {
-        if (editorRef.current && editorRef.current.innerHTML !== target.content) {
-          editorRef.current.innerHTML = target.content || '<p></p>';
+        const clean = sanitizeHtml(target.content || '') || '<p></p>';
+        if (editorRef.current && editorRef.current.innerHTML !== clean) {
+          editorRef.current.innerHTML = clean;
         }
         return;
       }
       if (activeId && !stored.some((n) => n.id === activeId)) {
         const next = [...stored].sort((a, b) => b.lastModified - a.lastModified)[0] || null;
-        if (editorRef.current) editorRef.current.innerHTML = next?.content || '<p></p>';
+        if (editorRef.current) editorRef.current.innerHTML = sanitizeHtml(next?.content || '') || '<p></p>';
         setActiveId(next?.id ?? null);
       }
     };
@@ -267,7 +269,7 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ settings, language, 
         setNotes([...stored].sort((a, b) => b.lastModified - a.lastModified));
         if (!target) return;
         if (noteId === activeId && editorRef.current) {
-          editorRef.current.innerHTML = target.content || '<p></p>';
+          editorRef.current.innerHTML = sanitizeHtml(target.content || '') || '<p></p>';
           return;
         }
         if (editorRef.current && activeId) persist(editorRef.current.innerHTML);

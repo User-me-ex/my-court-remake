@@ -18,6 +18,8 @@ All notable changes to this project are listed here. The format follows
   is not saved.
 - The embedding model is a setting (Settings > AI & Models). The list comes from the API
   `/models` address, like the chat models. Embedding models stay out of the chat pickers.
+- Saved note HTML is cleaned before it goes into the Editor: scripts, frames, images and handlers
+  are removed, and a link keeps only a safe scheme (`src/utils/sanitizeHtml.ts`).
 
 ### Changed
 
@@ -26,6 +28,12 @@ All notable changes to this project are listed here. The format follows
   A 255,565-character file indexed in 67 s instead of 164 s, with no free tier error.
 - A search after indexing no longer waits behind chat requests, so it answers in under 1 s.
 - The README says that AI coding tools wrote most of the code, the tests and the documentation.
+- The production Content Security Policy is strict: `script-src` has no `'unsafe-inline'` and no
+  `'unsafe-eval'`. Only the development server allows them, because Vite needs them.
+- The print page of the Editor has no inline script any more. The window that opens it calls
+  `print()` itself.
+- `icon.svg` moved to `public/`, so the built app serves the icon instead of a 404.
+- The old `cdp-live-test.cjs` helper is removed. It had a hard-coded browser page id.
 - `fabric` from 6.9.1 to 7.4.0. Version 6 has a known stored XSS bug in SVG export.
 - `pdfjs-dist` from 4.5.136 to 6.5.438. It no longer needs the optional `canvas` build that
   carried the vulnerable `tar` package.

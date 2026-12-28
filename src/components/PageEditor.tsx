@@ -742,10 +742,21 @@ export const PageEditor: React.FC<PageEditorProps> = ({
       }
       const html = `<!doctype html><html><head><title>${escapeHtml(metaRef.current.title || 'Document')}</title><style>@page { size: ${metrics.widthMm}mm ${metrics.heightMm}mm; margin: 0; } * { box-sizing: border-box; } html, body { margin: 0; padding: 0; background: #ffffff; } img { display: block; width: 100%; page-break-after: always; break-after: page; } img:last-child { page-break-after: auto; break-after: auto; }</style></head><body>${urls
         .map((url) => `<img src="${url}" alt="Page" />`)
-        .join('')}<script>window.onload = function () { setTimeout(function () { window.print(); }, 300); };</script></body></html>`;
+        .join('')}</body></html>`;
       win.document.open();
       win.document.write(html);
       win.document.close();
+      /* The print call stays in this window: the print page carries no script of its own. */
+      win.focus();
+      const startPrint = () => {
+        try {
+          win.print();
+        } catch {
+          /* The user closed the print window. */
+        }
+      };
+      if (win.document.readyState === 'complete') window.setTimeout(startPrint, 300);
+      else win.addEventListener('load', () => window.setTimeout(startPrint, 300), { once: true });
     } finally {
       setExporting(null);
     }

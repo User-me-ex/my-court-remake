@@ -26,13 +26,14 @@ The rules for reporting a problem are in [SECURITY.md](../SECURITY.md).
 | Attack | Control | Where |
 | --- | --- | --- |
 | A web page calls the local API | Every request must name the app in the `Host` header. A change needs `Sec-Fetch-Site: same-origin` and a matching `Origin` | `server/index.mjs`, `requestAllowed` |
-| Cross-site scripting, hidden frames | CSP, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy, a permissions policy | `server/index.mjs`, header function |
+| Cross-site scripting, hidden frames | CSP with no `'unsafe-inline'` or `'unsafe-eval'` in the built app, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy, a permissions policy | `server/index.mjs`, header function |
+| Dangerous HTML in a saved note | Scripts, frames, images, handlers and unsafe links are removed on load | `src/utils/sanitizeHtml.ts` |
 | Another program reads the database | AES-256-GCM encryption, key file with owner-only rights, or `MYCOURT_DB_KEY` | `server/index.mjs` |
 | Data sent to a strange server | The app talks only to the Gemini API and the pages you ask it to read | `src/services/geminiService.ts` |
 | Reading a link that points inside your network | Public pages only: private and loopback hosts are refused on every redirect hop | `server/web.mjs`, `isPrivateHost` |
 | A very slow or very large page | Time limit, redirect limit and a size cap | `server/web.mjs`, `download` |
 | A huge database upload | 128 MB limit | `server/index.mjs`, `MAX_DB_BYTES` |
-| A secret in git | `data/`, `.env` and keys are in `.gitignore`; secret scanning and push protection are on | `.gitignore`, GitHub settings |
+| A secret in git | `data/`, `.env` and keys are in `.gitignore`. Secret scanning and push protection are GitHub settings, and the owner turns them on; see `docs/04-DEVELOPMENT.md` | `.gitignore`, GitHub settings |
 | A bad dependency | Dependabot, `npm audit`, dependency review and CodeQL in CI | `.github/workflows/` |
 
 ## Trust boundaries

@@ -64,6 +64,15 @@ const hostHeaderAllowed = (value) =>
 const originAllowed = (value) =>
   sharedOnPurpose || (typeof value === 'string' && allowedOrigins.has(value.trim().toLowerCase()));
 
+/**
+ * The development server adds its own inline scripts and reads them with eval,
+ * so only the development mode allows that. The built app carries no inline
+ * script, so the production policy is strict.
+ */
+const SCRIPT_SRC = devMode
+  ? "'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:"
+  : "'self' 'wasm-unsafe-eval' blob:";
+
 /** Headers that every answer carries. */
 const applySecurityHeaders = (res) => {
   const csp = [
@@ -72,7 +81,7 @@ const applySecurityHeaders = (res) => {
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:",
+    `script-src ${SCRIPT_SRC}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
