@@ -39,7 +39,8 @@ All notable changes to this project are listed here. The format follows
   requests, a separate request budget for embeddings, and up to 200 parts in one tool call.
   A 255,565-character file indexed in 67 s instead of 164 s, with no free tier error.
 - A search after indexing no longer waits behind chat requests, so it answers in under 1 s.
-- The README says that AI coding tools wrote most of the code, the tests and the documentation.
+- The README says that AI coding tools wrote most of the code, the tests and the documentation,
+  and names the tools: Freebuff (Buffy), Google Antigravity, OpenCode, 9Router and Gemini.
 - The production Content Security Policy is strict: `script-src` has no `'unsafe-inline'` and no
   `'unsafe-eval'`. Only the development server allows them, because Vite needs them.
 - The print page of the Editor has no inline script any more. The window that opens it calls
