@@ -10,6 +10,9 @@
   "engines": {
     "node": ">=22"
   },
+  "overrides": {
+    "jsdom": "^31.3.0"
+  },
   "type": "module",
   "scripts": {
     "dev": "node server/index.mjs --dev",
@@ -25,9 +28,9 @@
   "dependencies": {
     "@google/genai": "^3.12.0",
     "@tailwindcss/vite": "^4.2.0",
-    "fabric": "^6.9.1",
+    "fabric": "^7.4.0",
     "html5-qrcode": "2.3.8",
-    "pdfjs-dist": "4.5.136",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "1.5.3",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

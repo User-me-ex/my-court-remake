@@ -6,7 +6,19 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- `fabric` from 6.9.1 to 7.4.0. Version 6 has a known stored XSS bug in SVG export.
+- `pdfjs-dist` from 4.5.136 to 6.5.438. It no longer needs the optional `canvas` build that
+  carried the vulnerable `tar` package.
+
+### Security
+
+- `npm audit` reports 0 problems. An override puts `jsdom` 31 under `fabric`, which removes the
+  `parse5` denial-of-service advisory.
+- CI: an audit finding no longer blocks an unrelated pull request. The result stays in the log.
+- CI: the dependency review step waits for the dependency graph setting; see
+  `docs/04-DEVELOPMENT.md`.
 
 ## [3.2.0] - 2026-12-27
 

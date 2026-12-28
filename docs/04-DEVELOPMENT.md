@@ -73,6 +73,23 @@ There is one version number: `version` in `package.json`.
 - `public/version.json` holds the published version for the update notice. Keep it equal to
   `package.json`. A different number shows the "New update available" notice.
 
+## GitHub settings the owner must turn on
+
+These are switches in the repository settings, not files. The workflow files expect them.
+
+| Setting | Where | Why |
+| --- | --- | --- |
+| Dependency graph | Settings > Code security | The dependency review check cannot run without it |
+| Dependabot alerts | Settings > Code security | Tells you about a known bug in a dependency |
+| Dependabot security updates | Settings > Code security | Opens a pull request with the fix |
+| Secret scanning and push protection | Settings > Code security | Stops a key or token in a commit |
+| Private vulnerability reporting | Settings > Code security | The address in `SECURITY.md` works |
+| Branch protection on `main` | Settings > Rules | No direct push, one approval, checks must pass |
+| Two-factor login | Your account settings | Protects the repository and the release |
+
+After the dependency graph is on, remove `continue-on-error` from the dependency review step in
+`.github/workflows/ci.yml`. The check then blocks a pull request that adds a bad dependency.
+
 ## Known small leftovers
 
 - The Home banner uses `GavelIcon` from `src/components/Icons.tsx`, on purpose.
