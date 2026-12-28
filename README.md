@@ -14,8 +14,8 @@ new name is chosen.
 AI coding tools wrote most of this code, and AI tools also wrote the tests and the documentation.
 The tools that took part in this project:
 
-- **Freebuff** ([https://freebuff.com](https://freebuff.com)): a free AI coding tool. Its agent,
-  Buffy, wrote most of the recent changes.
+- **Freebuff** ([https://freebuff.com](https://freebuff.com)): a free AI coding tool. Its agent
+  is Buffy.
 - **Google Antigravity** ([https://antigravity.google](https://antigravity.google)): Google's agent
   platform, as an app, a command-line program and editor extensions.
 - **OpenCode** ([https://opencode.ai](https://opencode.ai)): an open source coding agent for the
