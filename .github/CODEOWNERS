@@ -1,0 +1,7 @@
+# The owner gets a review request on every change.
+* @User-me-ex
+
+# These files need the owner, because they change security behaviour.
+/server/ @User-me-ex
+/.github/ @User-me-ex
+/SECURITY.md @User-me-ex

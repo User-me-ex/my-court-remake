@@ -90,6 +90,17 @@ These are switches in the repository settings, not files. The workflow files exp
 After the dependency graph is on, remove `continue-on-error` from the dependency review step in
 `.github/workflows/ci.yml`. The check then blocks a pull request that adds a bad dependency.
 
+## Workflows
+
+| File | When it runs | What it does |
+| --- | --- | --- |
+| `ci.yml` | Each push to `main` and each pull request | Install from the lockfile, lint, type check, test, build, make an SBOM |
+| `codeql.yml` | Each push, each pull request, and each Monday | Static analysis of the code |
+| `scorecard.yml` | Each push, each Monday, and after a branch rule changes | OpenSSF Scorecard grade, published |
+
+Every action is pinned to a full commit SHA, with the version in a comment. Dependabot keeps the
+pins current. `.github/CODEOWNERS` asks the owner for a review on every change.
+
 ## Known small leftovers
 
 - The Home banner uses `GavelIcon` from `src/components/Icons.tsx`, on purpose.
