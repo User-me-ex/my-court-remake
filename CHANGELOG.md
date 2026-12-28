@@ -11,6 +11,11 @@ All notable changes to this project are listed here. The format follows
 - `fabric` from 6.9.1 to 7.4.0. Version 6 has a known stored XSS bug in SVG export.
 - `pdfjs-dist` from 4.5.136 to 6.5.438. It no longer needs the optional `canvas` build that
   carried the vulnerable `tar` package.
+- `vite` from 6.4.6 to 8.4.6 and `@vitejs/plugin-react` from 5 to 6. The build splits the vendor
+  chunks with the function form of `manualChunks`, because vite 8 refuses the object form.
+- `eslint` from 9 to 10, `globals` from 15 to 17, `html5-qrcode` to 2.3.9 and `qrcode` to 1.5.4.
+- The GitHub Actions are pinned to full commit SHAs, a Scorecard workflow publishes the grade,
+  and `.github/CODEOWNERS` asks the owner for a review.
 
 ### Security
 

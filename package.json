@@ -29,9 +29,9 @@
     "@google/genai": "^3.12.0",
     "@tailwindcss/vite": "^4.2.0",
     "fabric": "^7.4.0",
-    "html5-qrcode": "2.3.8",
+    "html5-qrcode": "^2.3.9",
     "pdfjs-dist": "^6.5.438",
-    "qrcode": "1.5.3",
+    "qrcode": "^1.5.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "sql.js": "^1.13.0",
@@ -42,11 +42,11 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/sql.js": "^1.4.9",
-    "@vitejs/plugin-react": "^5.0.0",
-    "eslint": "^9.20.0",
-    "globals": "^15.9.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "typescript": "~5.8.2",
     "typescript-eslint": "^8.0.0",
-    "vite": "^6.2.0"
+    "vite": "^8.4.6"
   }
 }
