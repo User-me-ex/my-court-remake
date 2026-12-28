@@ -30,10 +30,14 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 1000,
       rollupOptions: {
         output: {
-          manualChunks: {
-            'vendor-react': ['react', 'react-dom'],
-            'vendor-genai': ['@google/genai'],
-            'vendor-pdfjs': ['pdfjs-dist'],
+          /* The function form works on the old bundler (vite 6, rollup) and on the
+             new one (vite 8, rolldown). The object form fails on vite 8. */
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return undefined;
+            if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'vendor-react';
+            if (id.includes('@google/genai')) return 'vendor-genai';
+            if (id.includes('pdfjs-dist')) return 'vendor-pdfjs';
+            return undefined;
           },
         },
       },
