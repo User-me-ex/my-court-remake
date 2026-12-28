@@ -63,6 +63,12 @@ export const getDbLockStatus = async (): Promise<DbLockStatus> => {
 export const unlockDatabase = (password: string): Promise<DbPasswordResult> =>
   postJson('/api/db/unlock', { password });
 
+/**
+ * The password is lost. The server keeps the locked files aside and makes a new
+ * empty database. The old data cannot be read without the password.
+ */
+export const startFreshDatabase = (): Promise<DbPasswordResult> => postJson('/api/db/start-fresh', {});
+
 /** An empty new password removes the protection and writes the key as plain text. */
 export const setDatabasePassword = (currentPassword: string, newPassword: string): Promise<DbPasswordResult> =>
   postJson('/api/db/password', { currentPassword, newPassword });

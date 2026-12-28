@@ -28,6 +28,11 @@ Settings > Security > **Database password** puts a password on the key file.
   password.
 - The password needs 8 characters or more. Write it down: no one can reset it. Without it the
   database cannot be opened.
+- **Forgot the password?** The unlock screen has a way out. The app moves the locked files aside
+  (names like `my-court.db.locked-<time>` and `.my-court.key.locked-<time>`) and starts with a
+  new empty database. Nothing is deleted. The old data still needs the password, and the Gemini
+  API key is gone with the old database, so add the key again. Import a JSON backup to get the
+  data back.
 - `MYCOURT_DB_KEY` turns the password off, because the key then comes from the environment.
   For `npm run db:decrypt` on a protected key, set `MYCOURT_DB_PASSWORD`.
 - The backup JSON and the database password are separate. The JSON backup never opens the

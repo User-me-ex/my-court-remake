@@ -65,6 +65,7 @@ There is one server process. It serves the app and both APIs on one port.
 | `/api/db/status` | `GET` | Says if the database needs a password, and if the key comes from `MYCOURT_DB_KEY`. |
 | `/api/db/unlock` | `POST` (`password`) | Opens the key file with the password and keeps the key in memory. A wrong password is 401. |
 | `/api/db/password` | `POST` (`currentPassword`, `newPassword`) | Sets, changes or removes the database password. An empty new password removes it. |
+| `/api/db/start-fresh` | `POST` | The password is lost: the server renames the locked files and starts a new empty database. It answers 400 when the database has no password. |
 | `/api/web/search` | `GET` (`?q=`, `?limit=`) | Web search. |
 | `/api/web/read` | `GET` (`?url=`) | Read one page as text. |
 | `/api/web/status` | `GET` | Says if a Chrome or Edge is free to render pages. |

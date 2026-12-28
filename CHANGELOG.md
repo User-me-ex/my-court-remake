@@ -22,7 +22,10 @@ All notable changes to this project are listed here. The format follows
   from the password (scrypt + AES-256-GCM). With a password on, the app shows an unlock screen at
   start and the server answers 423 until the password is entered. Set, change and remove it in
   Settings; an empty new password removes it. The password is never saved.
-- `npm run db:tool decrypt` reads a protected key when `MYCOURT_DB_PASSWORD` is set.
+- A way out of a forgotten password: the unlock screen has "Forgot the password?". The server
+  renames the locked database and key file (`*.locked-<time>`) and starts a new empty database, so
+  the app and the AI work again. Nothing is deleted, but the old data needs the password.
+- `npm run db:decrypt` reads a protected key when `MYCOURT_DB_PASSWORD` is set.
 - Saved note HTML is cleaned before it goes into the Editor: scripts, frames, images and handlers
   are removed, and a link keeps only a safe scheme (`src/utils/sanitizeHtml.ts`).
 

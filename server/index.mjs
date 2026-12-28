@@ -571,6 +571,46 @@ const handleDbPassword = async (req, res) => {
   }
 };
 
+/**
+ * The password is lost: move the locked files aside and start with a new, empty
+ * database. Nothing is deleted, so the old files can be opened with the right
+ * password later.
+ */
+const handleDbStartFresh = async (req, res) => {
+  try {
+    if (req.method !== 'POST') {
+      refuse(res, 405, 'Method not allowed');
+      return;
+    }
+    if (process.env.MYCOURT_DB_KEY) {
+      refuse(res, 409, 'The key comes from MYCOURT_DB_KEY, so the database is not locked.');
+      return;
+    }
+    const saved = await readKeyFile();
+    if (saved?.kind !== 'wrapped') {
+      refuse(res, 400, 'The database has no password, so there is nothing to reset.');
+      return;
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const moved = [];
+    for (const file of [dbFile, keyFile]) {
+      const target = `${file}.locked-${stamp}`;
+      try {
+        await fs.promises.rename(file, target);
+        moved.push(target);
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
+    dbKey = null;
+    await loadDbKey();
+    console.log(`The password was lost. Locked files kept: ${moved.join(', ') || 'none'}`);
+    answerJson(res, { ok: true, moved });
+  } catch (error) {
+    refuse(res, error.statusCode || 500, error.message || 'The database could not be reset.');
+  }
+};
+
 let vite = null;
 
 const server = http.createServer((req, res) => {
@@ -590,6 +630,10 @@ const server = http.createServer((req, res) => {
   }
   if (url.pathname === '/api/db/password') {
     void handleDbPassword(req, res);
+    return;
+  }
+  if (url.pathname === '/api/db/start-fresh') {
+    void handleDbStartFresh(req, res);
     return;
   }
   if (url.pathname === '/api/storage/db') {

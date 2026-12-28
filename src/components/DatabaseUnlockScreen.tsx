@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { LockIcon } from './Icons';
-import { unlockDatabase } from '../services/dbPasswordService';
+import { startFreshDatabase, unlockDatabase } from '../services/dbPasswordService';
 
 interface DatabaseUnlockScreenProps {
   onUnlocked: () => void;
@@ -14,6 +14,8 @@ export const DatabaseUnlockScreen: React.FC<DatabaseUnlockScreenProps> = ({ onUn
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [askFresh, setAskFresh] = useState(false);
+  const [freshMessage, setFreshMessage] = useState<string | null>(null);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -28,6 +30,19 @@ export const DatabaseUnlockScreen: React.FC<DatabaseUnlockScreenProps> = ({ onUn
     }
     setError(result.message || 'The password did not open the database.');
     setPassword('');
+  };
+
+  const startFresh = async () => {
+    if (busy) return;
+    setBusy(true);
+    setFreshMessage(null);
+    const result = await startFreshDatabase();
+    setBusy(false);
+    if (result.ok) {
+      onUnlocked();
+      return;
+    }
+    setFreshMessage(result.message || 'The app could not start a new database.');
   };
 
   return (
@@ -67,6 +82,45 @@ export const DatabaseUnlockScreen: React.FC<DatabaseUnlockScreenProps> = ({ onUn
         <p className="mt-3 text-[11px] text-gray-500 dark:text-gray-400">
           The password is not saved. It only opens the database on this computer.
         </p>
+
+        {!askFresh ? (
+          <button
+            type="button"
+            onClick={() => setAskFresh(true)}
+            className="mt-3 w-full text-center text-xs font-semibold text-gray-500 underline dark:text-gray-400"
+          >
+            Forgot the password?
+          </button>
+        ) : (
+          <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-900/20">
+            <p className="text-xs text-amber-800 dark:text-amber-200">
+              Without the password the old data cannot be opened. The app can start with a new, empty
+              database. Your old files stay in the data folder, but the app cannot read them. Without a
+              backup, that data is lost. You must add your Gemini API key again.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void startFresh()}
+                disabled={busy}
+                className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+              >
+                Start with an empty database
+              </button>
+              <button
+                type="button"
+                onClick={() => setAskFresh(false)}
+                disabled={busy}
+                className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800 dark:border-amber-700 dark:text-amber-200"
+              >
+                Cancel
+              </button>
+            </div>
+            {freshMessage && (
+              <p className="mt-2 text-xs font-semibold text-red-600 dark:text-red-400">{freshMessage}</p>
+            )}
+          </div>
+        )}
       </form>
     </div>
   );
