@@ -14,6 +14,25 @@ There is one data file: `data/my-court.db`. It is a SQLite database, encrypted o
   authentication tag, so a changed file is refused, not read.
 - `npm run db:key` prints the key. `npm run db:decrypt` writes a plain copy for inspection.
 
+## Database password
+
+Settings > Security > **Database password** puts a password on the key file.
+
+- The key file then holds the database key encrypted (AES-256-GCM) by a key made from the
+  password with scrypt. The password itself is never saved, in no place.
+- With a password on, the app asks for it at start. Until the server gets it, every database
+  request answers `423` and the app shows the unlock screen. Nothing is written.
+- **Change password** needs the current password. The database file is not rewritten: only the
+  key file changes, so the change takes a moment.
+- **Remove password** writes the key file as 64 hex characters again. It also needs the current
+  password.
+- The password needs 8 characters or more. Write it down: no one can reset it. Without it the
+  database cannot be opened.
+- `MYCOURT_DB_KEY` turns the password off, because the key then comes from the environment.
+  For `npm run db:decrypt` on a protected key, set `MYCOURT_DB_PASSWORD`.
+- The backup JSON and the database password are separate. The JSON backup never opens the
+  database file.
+
 **The browser keeps no app data.** There is no app value in `localStorage`. The only exception is
 a one-time move of old browser keys into the database, and the app deletes those keys after the
 move. If the database does not start, a red bar appears at the top of the app; the app does not

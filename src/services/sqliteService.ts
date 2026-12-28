@@ -9,6 +9,7 @@
 
 import initSqlJs from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
+import { DatabaseLockedError } from './dbPasswordService';
 
 type SqlJsStatic = Awaited<ReturnType<typeof initSqlJs>>;
 type Database = InstanceType<SqlJsStatic['Database']>;
@@ -67,10 +68,14 @@ const isSqliteFile = (bytes: Uint8Array | null): bytes is Uint8Array => {
 const readImage = async (): Promise<Uint8Array | null> => {
   try {
     const response = await fetch(DB_API, { cache: 'no-store' });
+    /* 423: the key file has a password that the server does not have yet. */
+    if (response.status === 423) throw new DatabaseLockedError();
     if (!response.ok) return null;
     const bytes = new Uint8Array(await response.arrayBuffer());
     return isSqliteFile(bytes) ? bytes : null;
-  } catch {
+  } catch (error) {
+    /* A locked database must stop the start-up, not look like an empty one. */
+    if (error instanceof DatabaseLockedError) throw error;
     return null;
   }
 };
@@ -341,6 +346,12 @@ export const initDatabase = async (): Promise<void> => {
       window.addEventListener('pagehide', () => persistDatabase(true, true));
     }
   } catch (error) {
+    if (error instanceof DatabaseLockedError) {
+      /* The caller shows the password screen. Nothing is written meanwhile. */
+      db = null;
+      isReady = false;
+      throw error;
+    }
     console.error('SQLite init failed', error);
     db = null;
     isReady = false;

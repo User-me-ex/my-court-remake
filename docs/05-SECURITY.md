@@ -29,6 +29,7 @@ The rules for reporting a problem are in [SECURITY.md](../SECURITY.md).
 | Cross-site scripting, hidden frames | CSP with no `'unsafe-inline'` or `'unsafe-eval'` in the built app, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy, a permissions policy | `server/index.mjs`, header function |
 | Dangerous HTML in a saved note | Scripts, frames, images, handlers and unsafe links are removed on load | `src/utils/sanitizeHtml.ts` |
 | Another program reads the database | AES-256-GCM encryption, key file with owner-only rights, or `MYCOURT_DB_KEY` | `server/index.mjs` |
+| Someone opens the app on your computer | Optional database password: the key file is encrypted with a scrypt key, and the app answers 423 until the password is entered | `server/index.mjs`, `src/components/DatabaseUnlockScreen.tsx` |
 | Data sent to a strange server | The app talks only to the Gemini API and the pages you ask it to read | `src/services/geminiService.ts` |
 | Reading a link that points inside your network | Public pages only: private and loopback hosts are refused on every redirect hop | `server/web.mjs`, `isPrivateHost` |
 | A very slow or very large page | Time limit, redirect limit and a size cap | `server/web.mjs`, `download` |

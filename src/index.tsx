@@ -5,9 +5,13 @@ import { I18nProvider } from './i18n';
 import { initDatabase } from './services/sqliteService';
 import { initModels } from './services/modelsService';
 import { storageService } from './services/localStorageService';
+import { DatabaseLockedError } from './services/dbPasswordService';
+import { DatabaseUnlockScreen } from './components/DatabaseUnlockScreen';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Could not find root element');
+
+const root = ReactDOM.createRoot(rootElement);
 
 const bootstrap = async () => {
   // Start SQLite before the first render, so every view can read data synchronously.
@@ -15,7 +19,7 @@ const bootstrap = async () => {
   storageService.backfillDailyActivity();
   // Show the saved model list at once. A fresh list loads in the background.
   initModels();
-  ReactDOM.createRoot(rootElement).render(
+  root.render(
     <React.StrictMode>
       <I18nProvider>
         <App />
@@ -24,7 +28,28 @@ const bootstrap = async () => {
   );
 };
 
-bootstrap();
+/** The database has a password: ask for it, then start the app. */
+const showUnlockScreen = () => {
+  root.render(
+    <React.StrictMode>
+      <DatabaseUnlockScreen onUnlocked={() => void start()} />
+    </React.StrictMode>
+  );
+};
+
+const start = async () => {
+  try {
+    await bootstrap();
+  } catch (error) {
+    if (error instanceof DatabaseLockedError) {
+      showUnlockScreen();
+      return;
+    }
+    throw error;
+  }
+};
+
+void start();
 
 /* Register the service worker for offline use, in production builds only. */
 if ('serviceWorker' in navigator) {

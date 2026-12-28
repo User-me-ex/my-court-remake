@@ -65,7 +65,7 @@ Six tabs:
 | Appearance | Theme (System, Light, Dark, Midnight, Ocean, Forest, Sunset, Rose, Sepia) and the interface language. |
 | AI & Models | Gemini API keys (named, ranked; the first key is used first), the default model, the daily summary model, the live voice model, the model list refresh, memory, and temporary chat by default. |
 | Voice | Volume for Master, AI assistant and Interface and tools; text to speech on or off; the voice engine (Gemini or browser voice) and the voice; speech rate and pitch; the speech recognition language; voice commands; continuous listening. |
-| Security | Fingerprint and face scan names (WebAuthn), and a lock for each screen. |
+| Security | Fingerprint and face scan names (WebAuthn), a lock for each screen, and the database password. With a database password the app asks for it before it opens the data. |
 | Data | Database engine and size, saved memory count, export a backup (12 parts, one checkbox each), import a backup, clear conversation history, delete all data. |
 | About | App name, version, what the app does, and the AI disclaimer. |
 

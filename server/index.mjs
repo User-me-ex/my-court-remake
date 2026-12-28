@@ -235,10 +235,96 @@ const readRequestBody = (req) =>
  * The key lives next to it in data/.my-court.key (readable by your user
  * only), or in MYCOURT_DB_KEY as 64 hex characters. Keep the key with your
  * backups: the database cannot be opened without it.
+ *
+ * The key file has two forms:
+ *   - plain: 64 hex characters, no password;
+ *   - protected: JSON with the database key encrypted (AES-256-GCM) by a key
+ *     made from the database password with scrypt. The password itself is
+ *     never saved. A protected key file means the app asks for the password
+ *     before it opens the database.
  */
 const DB_MAGIC = Buffer.from('MYCOURTD1', 'ascii');
+const KEY_MAGIC = 'MYCOURTKEY2';
 const keyFile = path.join(dataDir, '.my-court.key');
 let dbKey = null;
+
+const scryptKey = (password, salt) =>
+  crypto.scryptSync(password, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+
+const wrapKey = (key, password) => {
+  const salt = crypto.randomBytes(16);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', scryptKey(password, salt), iv);
+  const sealed = Buffer.concat([cipher.update(key), cipher.final()]);
+  return `${JSON.stringify({
+    magic: KEY_MAGIC,
+    kdf: 'scrypt',
+    salt: salt.toString('base64'),
+    iv: iv.toString('base64'),
+    tag: cipher.getAuthTag().toString('base64'),
+    key: sealed.toString('base64'),
+  })}\n`;
+};
+
+const parseKeyFile = (text) => {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return { kind: 'bad' };
+  if (trimmed.startsWith('{')) {
+    try {
+      const data = JSON.parse(trimmed);
+      if (data?.magic !== KEY_MAGIC || data?.kdf !== 'scrypt') return { kind: 'bad' };
+      return { kind: 'wrapped', data };
+    } catch {
+      return { kind: 'bad' };
+    }
+  }
+  const raw = Buffer.from(trimmed, 'hex');
+  return raw.length === 32 ? { kind: 'plain', key: raw } : { kind: 'bad' };
+};
+
+/** Open a protected key with the password. Null means the password is wrong. */
+const unwrapKey = (data, password) => {
+  if (typeof password !== 'string' || !password) return null;
+  try {
+    const salt = Buffer.from(String(data.salt), 'base64');
+    const iv = Buffer.from(String(data.iv), 'base64');
+    const tag = Buffer.from(String(data.tag), 'base64');
+    const body = Buffer.from(String(data.key), 'base64');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', scryptKey(password, salt), iv);
+    decipher.setAuthTag(tag);
+    const key = Buffer.concat([decipher.update(body), decipher.final()]);
+    return key.length === 32 ? key : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Read the key file. Returns null before the first key is made. */
+const readKeyFile = async () => {
+  let text = null;
+  try {
+    text = await fs.promises.readFile(keyFile, 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  return text === null ? null : parseKeyFile(text);
+};
+
+const saveKeyFile = async (text) => {
+  await fs.promises.mkdir(dataDir, { recursive: true });
+  const tempFile = `${keyFile}.tmp`;
+  await fs.promises.writeFile(tempFile, text, { mode: 0o600 });
+  try {
+    await fs.promises.rename(tempFile, keyFile);
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await fs.promises.rename(tempFile, keyFile);
+  }
+  await fs.promises.chmod(keyFile, 0o600).catch(() => undefined);
+};
+
+const lockedError = () =>
+  Object.assign(new Error('The database is locked. Enter the database password.'), { statusCode: 423 });
 
 const loadDbKey = async () => {
   if (dbKey) return dbKey;
@@ -252,24 +338,17 @@ const loadDbKey = async () => {
     dbKey = buffer;
     return dbKey;
   }
-  let saved = null;
-  try {
-    saved = (await fs.promises.readFile(keyFile, 'utf8')).trim();
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
+  const saved = await readKeyFile();
   if (saved) {
-    const buffer = Buffer.from(saved, 'hex');
-    if (buffer.length !== 32) {
-      throw Object.assign(new Error(`The database key in ${keyFile} is damaged.`), { statusCode: 500 });
+    if (saved.kind === 'plain') {
+      dbKey = saved.key;
+      return dbKey;
     }
-    dbKey = buffer;
-    return dbKey;
+    if (saved.kind === 'wrapped') throw lockedError();
+    throw Object.assign(new Error(`The database key in ${keyFile} is damaged.`), { statusCode: 500 });
   }
-  await fs.promises.mkdir(dataDir, { recursive: true });
   const created = crypto.randomBytes(32);
-  await fs.promises.writeFile(keyFile, `${created.toString('hex')}\n`, { mode: 0o600 });
-  await fs.promises.chmod(keyFile, 0o600).catch(() => undefined);
+  await saveKeyFile(`${created.toString('hex')}\n`);
   console.log(`Created a new database key: ${keyFile}`);
   dbKey = created;
   return dbKey;
@@ -368,6 +447,130 @@ const handleDataRequest = async (req, res) => {
   }
 };
 
+/* ------------------------- Database password ----------------------------- */
+const answerJson = (res, body, status = 200) => {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(body));
+};
+
+const readJsonBody = async (req) => {
+  const raw = await readRequestBody(req);
+  try {
+    const parsed = JSON.parse(raw.toString('utf8') || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    throw Object.assign(new Error('The request is not valid JSON.'), { statusCode: 400 });
+  }
+};
+
+/** Says if the database needs a password before it opens. */
+const handleDbStatus = async (req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    refuse(res, 405, 'Method not allowed');
+    return;
+  }
+  const envKey = Boolean(process.env.MYCOURT_DB_KEY);
+  const saved = envKey ? null : await readKeyFile();
+  answerJson(res, {
+    locked: !dbKey && saved?.kind === 'wrapped',
+    passwordProtected: saved?.kind === 'wrapped',
+    envKey,
+  });
+};
+
+/** Open the database with the password. */
+const handleDbUnlock = async (req, res) => {
+  try {
+    if (req.method !== 'POST') {
+      refuse(res, 405, 'Method not allowed');
+      return;
+    }
+    if (process.env.MYCOURT_DB_KEY) {
+      answerJson(res, { ok: true, passwordProtected: false });
+      return;
+    }
+    const body = await readJsonBody(req);
+    const password = typeof body.password === 'string' ? body.password : '';
+    const saved = await readKeyFile();
+    if (!saved) {
+      refuse(res, 400, 'There is no database key yet.');
+      return;
+    }
+    if (saved.kind === 'plain') {
+      dbKey = saved.key;
+      answerJson(res, { ok: true, passwordProtected: false });
+      return;
+    }
+    if (saved.kind === 'bad') {
+      refuse(res, 500, `The database key in ${keyFile} is damaged.`);
+      return;
+    }
+    const key = unwrapKey(saved.data, password);
+    if (!key) {
+      refuse(res, 401, 'Wrong password.');
+      return;
+    }
+    /* The database file is the proof: it opens only with the right key. */
+    try {
+      const bytes = await fs.promises.readFile(dbFile);
+      if (isEncryptedDb(bytes)) decryptDb(bytes, key);
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        refuse(res, 401, 'Wrong password.');
+        return;
+      }
+    }
+    dbKey = key;
+    answerJson(res, { ok: true, passwordProtected: true });
+  } catch (error) {
+    refuse(res, error.statusCode || 500, error.message || 'Unlock failed.');
+  }
+};
+
+/** Set, change or remove the database password. An empty new password removes it. */
+const handleDbPassword = async (req, res) => {
+  try {
+    if (req.method !== 'POST') {
+      refuse(res, 405, 'Method not allowed');
+      return;
+    }
+    if (process.env.MYCOURT_DB_KEY) {
+      refuse(res, 409, 'The key comes from MYCOURT_DB_KEY. Remove it before you use a database password.');
+      return;
+    }
+    const body = await readJsonBody(req);
+    const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const nextPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+    if (nextPassword && nextPassword.length < 8) {
+      refuse(res, 400, 'Use a database password of 8 characters or more.');
+      return;
+    }
+    const saved = await readKeyFile();
+    let key = null;
+    if (saved?.kind === 'wrapped') {
+      key = unwrapKey(saved.data, currentPassword);
+      if (!key) {
+        refuse(res, 401, 'The current password is wrong.');
+        return;
+      }
+    } else if (saved?.kind === 'plain') {
+      key = saved.key;
+    } else if (saved?.kind === 'bad') {
+      refuse(res, 500, `The database key in ${keyFile} is damaged.`);
+      return;
+    } else {
+      key = await loadDbKey();
+    }
+    await saveKeyFile(nextPassword ? wrapKey(key, nextPassword) : `${key.toString('hex')}\n`);
+    dbKey = key;
+    answerJson(res, { ok: true, passwordProtected: Boolean(nextPassword) });
+  } catch (error) {
+    refuse(res, error.statusCode || 500, error.message || 'The password could not be saved.');
+  }
+};
+
 let vite = null;
 
 const server = http.createServer((req, res) => {
@@ -377,6 +580,18 @@ const server = http.createServer((req, res) => {
     return;
   }
   const url = new URL(req.url || '/', 'http://localhost');
+  if (url.pathname === '/api/db/status') {
+    void handleDbStatus(req, res);
+    return;
+  }
+  if (url.pathname === '/api/db/unlock') {
+    void handleDbUnlock(req, res);
+    return;
+  }
+  if (url.pathname === '/api/db/password') {
+    void handleDbPassword(req, res);
+    return;
+  }
   if (url.pathname === '/api/storage/db') {
     void handleDataRequest(req, res);
     return;

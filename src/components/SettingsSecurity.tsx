@@ -10,6 +10,7 @@ import {
   verifyBiometric,
 } from '../services/biometricService';
 import { lockSummary, resolveLockConfig } from '../services/lockService';
+import { getDbLockStatus, setDatabasePassword, type DbLockStatus } from '../services/dbPasswordService';
 
 interface SettingsSecurityProps {
   settings: AppSettings;
@@ -58,6 +59,49 @@ export const SettingsSecurity: React.FC<SettingsSecurityProps> = ({ settings, on
   const [sharedPassword, setSharedPassword] = useState(settings.globalLockConfig.password || '');
   const [sharedHint, setSharedHint] = useState(settings.globalLockConfig.hint || '');
   const [openView, setOpenView] = useState<AppView | null>(null);
+  /* Database password: it protects the key of the encrypted database file. */
+  const [dbStatus, setDbStatus] = useState<DbLockStatus | null>(null);
+  const [dbCurrent, setDbCurrent] = useState('');
+  const [dbNext, setDbNext] = useState('');
+  const [dbConfirm, setDbConfirm] = useState('');
+  const [dbMessage, setDbMessage] = useState<string | null>(null);
+  const [dbBusy, setDbBusy] = useState(false);
+
+  useEffect(() => {
+    void getDbLockStatus().then(setDbStatus);
+  }, []);
+
+  const applyDbPassword = async (next: string) => {
+    setDbMessage(null);
+    if (dbStatus?.passwordProtected && !dbCurrent) {
+      setDbMessage('Enter the current database password.');
+      return;
+    }
+    if (next && next.length < 8) {
+      setDbMessage('Use a password of 8 characters or more.');
+      return;
+    }
+    if (next && next !== dbConfirm) {
+      setDbMessage('The two new passwords are not the same.');
+      return;
+    }
+    setDbBusy(true);
+    const result = await setDatabasePassword(dbCurrent, next);
+    setDbBusy(false);
+    if (!result.ok) {
+      setDbMessage(result.message || 'The password was not saved.');
+      return;
+    }
+    setDbStatus({ locked: false, passwordProtected: Boolean(next), envKey: false });
+    setDbCurrent('');
+    setDbNext('');
+    setDbConfirm('');
+    setDbMessage(
+      next
+        ? 'Database password saved. The app asks for it at the next start.'
+        : 'Database password removed. The key file is plain text again.'
+    );
+  };
   const [draft, setDraft] = useState<Draft | null>(null);
 
   const fingerprints = settings.fingerprintProfiles || [];
@@ -306,6 +350,91 @@ export const SettingsSecurity: React.FC<SettingsSecurityProps> = ({ settings, on
           {faces.map(profileRow)}
         </div>
         {addRow('face', newFaceName, setNewFaceName, 'Name, for example My face')}
+      </Card>
+
+      <Card
+        title="Database password"
+        hint="The database file is encrypted. A password protects its key, so the app asks for the password before it opens your data."
+      >
+        {dbStatus?.envKey ? (
+          <p className="text-sm text-gray-600 dark:text-gray-300">
+            The key comes from <code>MYCOURT_DB_KEY</code>, so the database password is off. Remove that setting
+            before you use a password here.
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-gray-600 dark:text-gray-300">
+              {dbStatus?.passwordProtected
+                ? 'On. The app asks for this password when it starts.'
+                : 'Off. The key file is plain text, so anyone who can read this computer can read the data.'}
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className={labelClass} htmlFor="db-current-password">
+                  {dbStatus?.passwordProtected ? 'Current password' : 'Password (empty)'}
+                </label>
+                <input
+                  id="db-current-password"
+                  type="password"
+                  value={dbCurrent}
+                  onChange={(event) => setDbCurrent(event.target.value)}
+                  disabled={!dbStatus?.passwordProtected}
+                  autoComplete="current-password"
+                  className={fieldClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="db-new-password">
+                  New password
+                </label>
+                <input
+                  id="db-new-password"
+                  type="password"
+                  value={dbNext}
+                  onChange={(event) => setDbNext(event.target.value)}
+                  autoComplete="new-password"
+                  placeholder="8 characters or more"
+                  className={fieldClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="db-confirm-password">
+                  Repeat new password
+                </label>
+                <input
+                  id="db-confirm-password"
+                  type="password"
+                  value={dbConfirm}
+                  onChange={(event) => setDbConfirm(event.target.value)}
+                  autoComplete="new-password"
+                  className={fieldClass}
+                />
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void applyDbPassword(dbNext)}
+                disabled={dbBusy || !dbNext}
+                className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-bold text-white hover:bg-primary-700 disabled:opacity-50"
+              >
+                {dbStatus?.passwordProtected ? 'Change password' : 'Set password'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void applyDbPassword('')}
+                disabled={dbBusy || !dbStatus?.passwordProtected}
+                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold dark:border-slate-700 disabled:opacity-50"
+              >
+                Remove password
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+              Keep the password in a safe place. Without it the database cannot be opened, and no one can reset it.
+            </p>
+            {dbMessage && <p className="mt-2 text-xs font-semibold text-gray-700 dark:text-gray-200">{dbMessage}</p>}
+          </>
+        )}
       </Card>
 
       <Card title="Privacy lock" hint="A locked section asks for its own password, fingerprint or face scan before it opens.">

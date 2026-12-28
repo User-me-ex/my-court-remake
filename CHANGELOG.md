@@ -18,6 +18,11 @@ All notable changes to this project are listed here. The format follows
   is not saved.
 - The embedding model is a setting (Settings > AI & Models). The list comes from the API
   `/models` address, like the chat models. Embedding models stay out of the chat pickers.
+- A database password (Settings > Security). The key file holds the key encrypted with a key made
+  from the password (scrypt + AES-256-GCM). With a password on, the app shows an unlock screen at
+  start and the server answers 423 until the password is entered. Set, change and remove it in
+  Settings; an empty new password removes it. The password is never saved.
+- `npm run db:tool decrypt` reads a protected key when `MYCOURT_DB_PASSWORD` is set.
 - Saved note HTML is cleaned before it goes into the Editor: scripts, frames, images and handlers
   are removed, and a link keeps only a safe scheme (`src/utils/sanitizeHtml.ts`).
 

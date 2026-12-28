@@ -66,6 +66,8 @@ The server listens on `127.0.0.1` only. Set `HOST` to share it on your network; 
 - The database is `data/my-court.db`. It is encrypted with AES-256-GCM.
 - The key is `data/.my-court.key`, or the `MYCOURT_DB_KEY` environment variable (64 hex characters,
   or base64). Keep the key. Without it the database cannot be opened.
+- You can put a password on the database in **Settings > Security > Database password**. The app
+  then asks for it at start. The password is not saved anywhere, and no one can reset it.
 - `MYCOURT_DATA_DIR` moves the data folder.
 - `PORT` sets the port.
 - The `data/` folder is in `.gitignore`. Never commit it.

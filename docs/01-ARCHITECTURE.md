@@ -61,7 +61,10 @@ There is one server process. It serves the app and both APIs on one port.
 
 | Path | Methods | Job |
 | --- | --- | --- |
-| `/api/storage/db` | `GET`, `PUT` / `POST` | Read or replace the database file. `GET` answers 404 with "No database yet" before the first save. |
+| `/api/storage/db` | `GET`, `PUT` / `POST` | Read or replace the database file. `GET` answers 404 with "No database yet" before the first save, and 423 while a database password is not entered. |
+| `/api/db/status` | `GET` | Says if the database needs a password, and if the key comes from `MYCOURT_DB_KEY`. |
+| `/api/db/unlock` | `POST` (`password`) | Opens the key file with the password and keeps the key in memory. A wrong password is 401. |
+| `/api/db/password` | `POST` (`currentPassword`, `newPassword`) | Sets, changes or removes the database password. An empty new password removes it. |
 | `/api/web/search` | `GET` (`?q=`, `?limit=`) | Web search. |
 | `/api/web/read` | `GET` (`?url=`) | Read one page as text. |
 | `/api/web/status` | `GET` | Says if a Chrome or Edge is free to render pages. |
@@ -71,6 +74,8 @@ There is one server process. It serves the app and both APIs on one port.
 - It listens on `127.0.0.1` only. Other computers cannot open it. Set `HOST` to change this on purpose.
 - Every request must name the app in the `Host` header, and every change must come from the app's
   own page. A random web page cannot read or change your data through the browser.
+- The key file `data/.my-court.key` is 64 hex characters, or JSON with the key encrypted by the
+  database password (scrypt plus AES-256-GCM). The password is never saved.
 - Every answer carries security headers, including a Content Security Policy. The policy allows
   inline scripts and `eval` in the development server only; the built app allows neither.
 - A saved note is cleaned before it goes into the Editor (`src/utils/sanitizeHtml.ts`).
