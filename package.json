@@ -19,7 +19,7 @@
     "build": "tsc -b && vite build",
     "build:only": "vite build",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test tests/updateExistingRecord.test.mjs tests/dailyActivity.test.mjs tests/modelPreferences.test.mjs",
+    "test": "node --experimental-strip-types --test tests/updateExistingRecord.test.mjs tests/dailyActivity.test.mjs tests/modelPreferences.test.mjs tests/backupCrypto.test.mjs",
     "start": "node server/index.mjs",
     "db:key": "node server/db-tool.mjs key",
     "db:decrypt": "node server/db-tool.mjs decrypt",

@@ -2,6 +2,7 @@ import { Type, FunctionDeclaration } from '@google/genai';
 import type { AppSettings, AppView, ChatMessage, HistoryItem, Language, MemoryCategory, Note, UserProfile } from '../types';
 import { GEMINI_VOICES, LANGUAGES, LOCKABLE_VIEWS, SPEECH_RECOGNITION_LANGUAGES } from '../constants';
 import { storageService } from './localStorageService';
+import { isEncryptedBackup } from './backupCrypto';
 import { searchWeb, readPage } from './webService';
 import {
   addPageObject as addPageObjectAction,
@@ -1374,6 +1375,12 @@ const runAssistantTool = async (
       if (action === 'import' || action === 'importbackup') {
         const json = typeof args.json === 'string' ? args.json : '';
         if (!json.trim()) return { result: 'Give the backup JSON text to import.' };
+        if (isEncryptedBackup(json)) {
+          return {
+            result:
+              'This backup is locked with a password. Ask the user to import it in Settings > Data, where the app can ask for the password.',
+          };
+        }
         const ok = storageService.importAllData(json);
         if (!ok) return { result: 'That text is not a valid My Court backup.' };
         const settings = storageService.getAppSettings();

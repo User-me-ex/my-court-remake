@@ -73,7 +73,7 @@ remember something, add a field to the database.
 
 ## Backup
 
-Settings → Data → **Export JSON backup**. A backup is a plain JSON file. Each part has its own
+Settings → Data → **Export JSON backup**. A backup is a JSON file. Each part has its own
 checkbox:
 
 1. Settings and preferences
@@ -89,12 +89,25 @@ checkbox:
 11. Page documents
 12. Uploaded documents
 
-The export counts the chosen parts, and the app tells you the file is plain text, so you must keep
-it safe.
+**Backup file name** is optional. The file is saved as that name, with `.json` on the end. With no
+name it gets `mycourt_backup_<time>`.
+
+**Backup password** is optional. With a password, the file is locked, and the name gets
+`.encrypted.json` on the end.
+
+- The text is sealed with AES-256-GCM. The key is made from the password with PBKDF2-SHA-256,
+  310,000 rounds, and a random salt per file.
+- The file holds only the salt, the rounds, the IV and the sealed bytes. It holds no name and no
+  readable text.
+- The password is not saved and has no reset. Write it down with the file.
+- Other programs cannot open the file. Only this app can import it.
 
 **Import JSON backup** merges the parts it finds into the current settings. It does not wipe the
 parts it does not find. A face scan or fingerprint works only on the device that made it, so a
 restored scan name does not unlock another device.
+
+When the chosen file is locked, the app asks for its password in the same card, shows the file
+name, and opens the file only when the password is right. A wrong password changes nothing.
 
 ## Deletion
 
