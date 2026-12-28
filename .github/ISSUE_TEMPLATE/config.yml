@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/User-me-ex/my-court-remake/security/advisories/new
+    about: Report it in private. Do not open a public issue.
+  - name: Question about the code
+    url: https://github.com/User-me-ex/my-court-remake/blob/main/docs/README.md
+    about: Read the docs first.

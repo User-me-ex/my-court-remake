@@ -1,0 +1,46 @@
+{
+  "sidebar": {
+    "home": "Accueil",
+    "profile": "Profil",
+    "aiAssistant": "Assistant",
+    "chat": "Chat",
+    "notes": "Éditeur",
+    "documents": "Documents",
+    "daily-summary": "Résumé du jour",
+    "settings": "Paramètres"
+  },
+  "header": {
+    "pageTitle": {
+      "home": "Accueil",
+      "profile": "Profil",
+      "chat": "Assistant IA",
+      "notes": "Éditeur",
+      "documents": "Documents",
+      "daily-summary": "Résumé du jour",
+      "settings": "Paramètres"
+    }
+  },
+  "home": {
+    "welcome": "Bienvenue, {{name}}",
+    "welcomeNoName": "Bienvenue",
+    "subtitle": "Votre espace juridique avec IA, d'abord local.",
+    "easyCases": "Affaires faciles",
+    "normalCases": "Affaires normales",
+    "hardCases": "Affaires difficiles",
+    "challengeTitle": "Prêt à vous entraîner ?",
+    "challengeSubtitle": "Rédigez une affaire, recherchez la loi et prenez des notes."
+  },
+  "documents": {
+    "searchPlaceholder": "Rechercher des documents...",
+    "viewAction": "Voir",
+    "deleteConfirmTitle": "Supprimer le document ?",
+    "deleteConfirmAction": "Oui, supprimer",
+    "deleteConfirmBody": "Supprimer {{name}} ?",
+    "noDocumentsTitle": "Aucun document",
+    "noDocumentsSubtitle": "Les constitutions téléchargées et les preuves apparaîtront ici."
+  },
+  "dossier": {
+    "title": "Dossier",
+    "subtitle": "Aperçu de l'affaire"
+  }
+}

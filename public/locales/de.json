@@ -1,0 +1,46 @@
+{
+  "sidebar": {
+    "home": "Start",
+    "profile": "Profil",
+    "aiAssistant": "Assistent",
+    "chat": "Chat",
+    "notes": "Editor",
+    "documents": "Dokumente",
+    "daily-summary": "Tagesübersicht",
+    "settings": "Einstellungen"
+  },
+  "header": {
+    "pageTitle": {
+      "home": "Start",
+      "profile": "Profil",
+      "chat": "KI-Assistent",
+      "notes": "Editor",
+      "documents": "Dokumente",
+      "daily-summary": "Tagesübersicht",
+      "settings": "Einstellungen"
+    }
+  },
+  "home": {
+    "welcome": "Willkommen, {{name}}",
+    "welcomeNoName": "Willkommen",
+    "subtitle": "Ihr lokaler juristischer KI-Arbeitsbereich.",
+    "easyCases": "Leichte Fälle",
+    "normalCases": "Normale Fälle",
+    "hardCases": "Schwere Fälle",
+    "challengeTitle": "Bereit zum Üben?",
+    "challengeSubtitle": "Entwerfen Sie einen Fall, recherchieren Sie das Recht und machen Sie Notizen."
+  },
+  "documents": {
+    "searchPlaceholder": "Dokumente suchen...",
+    "viewAction": "Ansehen",
+    "deleteConfirmTitle": "Dokument löschen?",
+    "deleteConfirmAction": "Ja, löschen",
+    "deleteConfirmBody": "{{name}} löschen?",
+    "noDocumentsTitle": "Noch keine Dokumente",
+    "noDocumentsSubtitle": "Heruntergeladene Verfassungen und Beweise erscheinen hier."
+  },
+  "dossier": {
+    "title": "Akte",
+    "subtitle": "Fallübersicht"
+  }
+}

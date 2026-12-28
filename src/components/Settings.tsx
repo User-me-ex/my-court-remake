@@ -1,0 +1,663 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { ApiKeyEntry, AppSettings } from '../types';
+import { BACKUP_SECTION_IDS, storageService } from '../services/localStorageService';
+import type { BackupSectionId } from '../services/localStorageService';
+import { APP_NAME, APP_VERSION, GEMINI_VOICES, SPEECH_RECOGNITION_LANGUAGES } from '../constants';
+import { getModelState, refreshModels, subscribeModels } from '../services/modelsService';
+import { resetAiClients } from '../services/geminiService';
+import { memoryService } from '../services/memoryService';
+import { exportDatabase, isDatabaseReady } from '../services/sqliteService';
+import { downloadBlob } from '../services/fileService';
+import { SETTINGS_TAB_EVENT, consumePendingSettingsTab } from '../services/appEvents';
+import { ConfirmationModal } from './ConfirmationModal';
+import { CustomSelect } from './CustomSelect';
+import { Toggle } from './Toggle';
+import { ModelPicker, withDefaultModel, withFeatureModel } from './ModelPicker';
+import { SettingsSecurity } from './SettingsSecurity';
+
+interface SettingsProps {
+  settings: AppSettings;
+  onSave: (settings: AppSettings) => void;
+}
+
+type Tab = 'appearance' | 'ai' | 'voice' | 'security' | 'data' | 'about';
+
+const THEMES: { value: AppSettings['theme']; label: string; swatch: string }[] = [
+  { value: 'system', label: 'System', swatch: 'bg-gradient-to-r from-slate-100 to-slate-800' },
+  { value: 'light', label: 'Light', swatch: 'bg-slate-100' },
+  { value: 'dark', label: 'Dark', swatch: 'bg-slate-900' },
+  { value: 'midnight', label: 'Midnight', swatch: 'bg-black' },
+  { value: 'ocean', label: 'Ocean', swatch: 'bg-cyan-600' },
+  { value: 'forest', label: 'Forest', swatch: 'bg-emerald-600' },
+  { value: 'sunset', label: 'Sunset', swatch: 'bg-amber-500' },
+  { value: 'rose', label: 'Rose', swatch: 'bg-rose-500' },
+  { value: 'sepia', label: 'Sepia', swatch: 'bg-stone-400' },
+];
+
+/** The parts a JSON backup can hold. Each one is a checkbox in Settings > Data. */
+const BACKUP_SECTIONS: { id: BackupSectionId; label: string; hint: string }[] = [
+  { id: 'settings', label: 'Settings and preferences', hint: 'Theme, voice, limits and model choices' },
+  {
+    id: 'security',
+    label: 'Security',
+    hint: 'Fingerprint and face scan names, section passwords and locks. Scans open only on the device that made them',
+  },
+  { id: 'language', label: 'Language and app state', hint: 'The chosen language and the update notice you closed' },
+  { id: 'apiKeys', label: 'API keys', hint: 'The Gemini keys saved on this device' },
+  { id: 'prompts', label: 'System prompts', hint: 'Assistant, notes, documents and navigation prompts' },
+  { id: 'profile', label: 'Profile', hint: 'Name, photo and case details' },
+  { id: 'chats', label: 'Chats and history', hint: 'Every conversation with its messages' },
+  { id: 'memories', label: 'AI memories', hint: 'Facts the assistant remembers' },
+  { id: 'notes', label: 'Notes', hint: 'All notes' },
+  { id: 'dailySummary', label: 'Daily activity and summaries', hint: 'The activity log and the saved summaries' },
+  { id: 'pageDocuments', label: 'Page documents', hint: 'Editor documents with all their pages' },
+  { id: 'uploadedDocuments', label: 'Uploaded documents', hint: 'The text and details of each upload' },
+];
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'appearance', label: 'Appearance' },
+  { id: 'ai', label: 'AI & Models' },
+  { id: 'voice', label: 'Voice' },
+  { id: 'security', label: 'Security' },
+  { id: 'data', label: 'Data' },
+  { id: 'about', label: 'About' },
+];
+
+const Row: React.FC<{ title: string; description?: string; children: React.ReactNode }> = ({ title, description, children }) => (
+  <div className="flex items-center justify-between gap-4 py-3">
+    <div className="min-w-0">
+      <p className="text-sm font-semibold">{title}</p>
+      {description && <p className="text-xs text-gray-500 dark:text-gray-400">{description}</p>}
+    </div>
+    <div className="shrink-0">{children}</div>
+  </div>
+);
+
+const Card: React.FC<{ title?: string; children: React.ReactNode }> = ({ title, children }) => (
+  <section className="rounded-2xl bg-white dark:bg-slate-850 border border-gray-200 dark:border-slate-800 p-5">
+    {title && <h3 className="font-display font-bold mb-2">{title}</h3>}
+    {children}
+  </section>
+);
+
+export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
+  const [tab, setTab] = useState<Tab>('appearance');
+  const [keyRows, setKeyRows] = useState<ApiKeyEntry[]>(settings.apiKeys || []);
+  const [keySaved, setKeySaved] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const [exportSections, setExportSections] = useState<BackupSectionId[]>(BACKUP_SECTION_IDS);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const [tick, setTick] = useState(0);
+  const [modelState, setModelState] = useState(getModelState());
+
+  useEffect(() => subscribeModels(setModelState), []);
+
+  /* Keep the text inputs in step when the assistant changes settings. */
+  useEffect(() => {
+    setKeyRows(settings.apiKeys || []);
+  }, [settings.apiKeys]);
+
+  /* The assistant can open a Settings tab and change memories or data. */
+  useEffect(() => {
+    const applyTab = (raw: string | null | undefined) => {
+      if (raw && TABS.some((item) => item.id === raw)) setTab(raw as Tab);
+    };
+    applyTab(consumePendingSettingsTab());
+    const onTab = (event: Event) => {
+      const pending = consumePendingSettingsTab();
+      applyTab((event as CustomEvent<string>).detail || pending);
+    };
+    const onData = () => setTick((value) => value + 1);
+    window.addEventListener(SETTINGS_TAB_EVENT, onTab);
+    window.addEventListener('mycourt-data-changed', onData);
+    return () => {
+      window.removeEventListener(SETTINGS_TAB_EVENT, onTab);
+      window.removeEventListener('mycourt-data-changed', onData);
+    };
+  }, []);
+
+  const modelStatus = modelState.isLoading
+    ? 'Loading the latest models…'
+    : modelState.error
+      ? modelState.error
+      : modelState.fetchedAt
+        ? `Latest list loaded at ${new Date(modelState.fetchedAt).toLocaleTimeString()}.`
+        : 'Using the built-in model list.';
+
+  const update = (patch: Partial<AppSettings>) => onSave({ ...settings, ...patch });
+
+  const memoryCount = useMemo(() => {
+    void tick;
+    return memoryService.getMemories().length;
+  }, [tick]);
+
+  const dbSize = useMemo(() => {
+    void tick;
+    void settings;
+    const bytes = exportDatabase()?.length || 0;
+    return bytes > 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(2)} MB` : `${(bytes / 1024).toFixed(1)} KB`;
+  }, [tick, settings, tab]);
+
+  /* Named API keys: the list order is the manual rank. The first key is tried first. */
+  const saveKeys = () => {
+    const cleaned = keyRows
+      .map((row, index) => ({ id: row.id || `key-${index + 1}`, name: row.name.trim() || `API ${index + 1}`, key: row.key.trim() }))
+      .filter((row) => row.key.length > 0);
+    update({ apiKeys: cleaned, geminiApiKey: cleaned[0]?.key || '' });
+    resetAiClients();
+    setKeySaved(true);
+    window.setTimeout(() => setKeySaved(false), 1600);
+  };
+
+  const moveKey = (index: number, direction: -1 | 1) => {
+    const next = [...keyRows];
+    const target = index + direction;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    setKeyRows(next);
+  };
+
+  const addKey = () =>
+    setKeyRows([...keyRows, { id: `key-${Date.now()}`, name: `API ${keyRows.length + 1}`, key: '' }]);
+
+  const removeKey = (id: string) => setKeyRows(keyRows.filter((row) => row.id !== id));
+
+  const allSectionsChosen = exportSections.length === BACKUP_SECTIONS.length;
+  const someSectionsChosen = exportSections.length > 0;
+
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = someSectionsChosen && !allSectionsChosen;
+  }, [someSectionsChosen, allSectionsChosen]);
+
+  const toggleSection = (id: BackupSectionId) => {
+    setExportMessage(null);
+    setExportSections((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+    );
+  };
+
+  const toggleAllSections = () => {
+    setExportMessage(null);
+    setExportSections(allSectionsChosen ? [] : BACKUP_SECTION_IDS);
+  };
+
+  const exportData = () => {
+    if (!someSectionsChosen) return;
+    downloadBlob(
+      new Blob([storageService.exportAllData(exportSections)], { type: 'application/json' }),
+      `mycourt_backup_${Date.now()}.json`
+    );
+    setExportMessage(
+      `Backup downloaded with ${exportSections.length} of ${BACKUP_SECTIONS.length} parts. It is plain text, so keep it safe.`
+    );
+  };
+
+  const importData = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const ok = storageService.importAllData(text);
+      setImportMessage(ok ? 'Backup imported. Reload to see all changes.' : 'That file is not a valid backup.');
+      setTick((t) => t + 1);
+    } catch {
+      setImportMessage('Could not read that file.');
+    }
+  };
+
+  const updateCharacterVoice = (patch: Partial<AppSettings['characterVoices']['aiAssistant']>) => {
+    update({ characterVoices: { ...settings.characterVoices, aiAssistant: { ...settings.characterVoices.aiAssistant, ...patch } } });
+  };
+
+  const testVoice = () => {
+    try {
+      const utterance = new SpeechSynthesisUtterance('This is a test of the selected voice.');
+      utterance.rate = settings.speechRate;
+      utterance.pitch = settings.speechPitch;
+      if (settings.voiceURI) {
+        const voice = window.speechSynthesis.getVoices().find((v) => v.voiceURI === settings.voiceURI);
+        if (voice) utterance.voice = voice;
+      }
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const voices = typeof window !== 'undefined' && window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+
+  return (
+    <div className="p-4 lg:p-8 max-w-4xl mx-auto">
+      <div className="flex flex-wrap gap-2 mb-6">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+              tab === t.id ? 'bg-primary-600 text-white' : 'bg-white dark:bg-slate-850 border border-gray-200 dark:border-slate-800 text-gray-600 dark:text-gray-300 hover:border-primary-400'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'appearance' && (
+        <div className="space-y-4">
+          <Card title="Theme">
+            <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
+              {THEMES.map((theme) => (
+                <button
+                  key={theme.value}
+                  onClick={() => update({ theme: theme.value })}
+                  className={`flex flex-col items-center gap-2 rounded-xl border p-2 text-xs font-semibold ${
+                    settings.theme === theme.value ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300' : 'border-gray-200 dark:border-slate-700'
+                  }`}
+                >
+                  <span className={`h-8 w-full rounded-lg border border-black/10 ${theme.swatch}`} />
+                  {theme.label}
+                </button>
+              ))}
+            </div>
+          </Card>
+          <Card title="Editor">
+            <Row title="Autosave notes" description="Save notes automatically while you type.">
+              <Toggle checked={settings.isAutosaveNotesEnabled} onChange={() => update({ isAutosaveNotesEnabled: !settings.isAutosaveNotesEnabled })} />
+            </Row>
+            <Row title="Autosave delay (ms)">
+              <input
+                type="number"
+                min={100}
+                max={60000}
+                step={100}
+                value={settings.autosaveNotesDelayMs}
+                onChange={(e) => update({ autosaveNotesDelayMs: Math.min(60000, Math.max(1, Number(e.target.value) || 1)) })}
+                onBlur={() => update({ autosaveNotesDelayMs: Math.max(100, Math.min(60000, settings.autosaveNotesDelayMs)) })}
+                className="w-24 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm"
+              />
+            </Row>
+            <Row title="Shift+Enter sends in chat" description="Off: Enter sends, Shift+Enter makes a new line.">
+              <Toggle checked={settings.enterToNewLine} onChange={() => update({ enterToNewLine: !settings.enterToNewLine })} />
+            </Row>
+          </Card>
+        </div>
+      )}
+
+      {tab === 'ai' && (
+        <div className="space-y-4">
+          <Card title="API keys (fallback order)">
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Each key has a name, so you can tell them apart. Rank 1 is used first. If a key fails or its limit is
+              reached, the app switches to the next key on its own.
+            </p>
+            <div className="mt-3 space-y-3">
+              {keyRows.length === 0 && (
+                <p className="text-xs text-amber-600 dark:text-amber-400">No key yet. Add one to use the AI.</p>
+              )}
+              {keyRows.map((row, index) => (
+                <div key={row.id} className="rounded-xl border border-gray-200 dark:border-slate-700 p-3">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700">
+                      {index + 1}
+                    </span>
+                    <input
+                      value={row.name}
+                      onChange={(e) =>
+                        setKeyRows(keyRows.map((item) => (item.id === row.id ? { ...item, name: e.target.value } : item)))
+                      }
+                      placeholder={`API ${index + 1}`}
+                      aria-label={`API name ${index + 1}`}
+                      className="w-36 rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 px-2 py-1.5 text-sm"
+                    />
+                    <input
+                      type="password"
+                      value={row.key}
+                      onChange={(e) =>
+                        setKeyRows(keyRows.map((item) => (item.id === row.id ? { ...item, key: e.target.value } : item)))
+                      }
+                      placeholder="Paste the API key"
+                      aria-label={`API key ${index + 1}`}
+                      className="min-w-0 flex-1 rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 px-2 py-1.5 text-sm"
+                    />
+                    <button
+                      onClick={() => moveKey(index, -1)}
+                      disabled={index === 0}
+                      aria-label={`Move API ${index + 1} up`}
+                      className="rounded-lg border border-gray-200 dark:border-slate-700 px-2 py-1 text-xs font-bold disabled:opacity-30"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      onClick={() => moveKey(index, 1)}
+                      disabled={index === keyRows.length - 1}
+                      aria-label={`Move API ${index + 1} down`}
+                      className="rounded-lg border border-gray-200 dark:border-slate-700 px-2 py-1 text-xs font-bold disabled:opacity-30"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      onClick={() => removeKey(row.id)}
+                      aria-label={`Remove API ${index + 1}`}
+                      className="rounded-lg border border-red-200 px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-50"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                onClick={addKey}
+                className="rounded-lg border border-gray-200 dark:border-slate-700 px-3 py-2 text-sm font-bold hover:border-primary-400"
+              >
+                Add API key
+              </button>
+              <button onClick={saveKeys} className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-bold text-white hover:bg-primary-700">
+                {keySaved ? 'Saved' : 'Save keys'}
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              Keys are stored in your local SQLite database on this device. They are sent only to Google's Gemini API.
+            </p>
+          </Card>
+
+          <Card title="Models">
+            <Row title="Default model" description="Chat, Editor notes and attached documents use this model. Daily Summary starts with it unless you pick its own model below.">
+              <ModelPicker
+                mode="text"
+                selectedValue={settings.modelPreferences.global.text}
+                onSelect={(modelId) => onSave(withDefaultModel(settings, 'text', modelId))}
+                ariaLabel="Default model"
+              />
+            </Row>
+            <Row title="Daily summary model" description="Writes the saved daily summaries. You can also change this on the Daily Summary screen.">
+              <ModelPicker
+                mode="text"
+                selectedValue={settings.modelPreferences.summary.text}
+                onSelect={(modelId) => onSave(withFeatureModel(settings, 'summary', 'text', modelId))}
+                ariaLabel="Daily summary model"
+              />
+            </Row>
+            <Row title="Default live model" description="Live AI voice uses this live model only. Live AI cannot use text models.">
+              <ModelPicker
+                mode="live"
+                selectedValue={settings.modelPreferences.global.live}
+                onSelect={(modelId) => onSave(withDefaultModel(settings, 'live', modelId))}
+                ariaLabel="Default live model"
+              />
+            </Row>
+            <Row title="Model list" description="Refreshes the list of models you can choose.">
+              <button
+                onClick={() => void refreshModels()}
+                disabled={modelState.isLoading}
+                className="rounded-lg border border-gray-200 dark:border-slate-700 px-3 py-2 text-xs font-bold hover:border-primary-400 disabled:opacity-50"
+              >
+                {modelState.isLoading ? 'Loading…' : 'Refresh'}
+              </button>
+            </Row>
+            <p className={`pt-2 text-xs ${modelState.error ? 'text-red-500' : 'text-gray-500 dark:text-gray-400'}`}>{modelStatus}</p>
+          </Card>
+
+          <Card title="Behaviour">
+            <Row title="Memory" description="The assistant remembers useful facts between chats.">
+              <Toggle checked={settings.isMemoryEnabled} onChange={() => update({ isMemoryEnabled: !settings.isMemoryEnabled })} />
+            </Row>
+            <Row title="Temporary chat by default" description="New chats are not saved.">
+              <Toggle checked={settings.isTemporaryChat} onChange={() => update({ isTemporaryChat: !settings.isTemporaryChat })} />
+            </Row>
+          </Card>
+
+          <Card title="Custom prompts">
+            <label className="block text-xs font-bold uppercase text-gray-500 mb-1">Assistant prompt</label>
+            <textarea
+              value={settings.customPrompts.aiAssistant || ''}
+              onChange={(e) => update({ customPrompts: { ...settings.customPrompts, aiAssistant: e.target.value } })}
+              rows={3}
+              placeholder="Leave empty to use the built-in prompt."
+              className="w-full rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+            />
+            <label className="block text-xs font-bold uppercase text-gray-500 mb-1 mt-3">Notes helper prompt</label>
+            <textarea
+              value={settings.customPrompts.notesAssistant || ''}
+              onChange={(e) => update({ customPrompts: { ...settings.customPrompts, notesAssistant: e.target.value } })}
+              rows={3}
+              placeholder="Leave empty to use the built-in prompt."
+              className="w-full rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+            />
+            <label className="block text-xs font-bold uppercase text-gray-500 mb-1 mt-3">Documents prompt (document reading)</label>
+            <textarea
+              value={settings.customPrompts.documentsAssistant || ''}
+              onChange={(e) => update({ customPrompts: { ...settings.customPrompts, documentsAssistant: e.target.value } })}
+              rows={3}
+              placeholder="Extra instructions for reading uploaded documents, page documents and attachments. Leave empty for the default."
+              className="w-full rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+            />
+          </Card>
+        </div>
+      )}
+
+      {tab === 'voice' && (
+        <div className="space-y-4">
+          <Card title="Speech output">
+            <Row title="Text to speech" description="Read assistant replies aloud.">
+              <Toggle checked={settings.isTtsEnabled} onChange={() => update({ isTtsEnabled: !settings.isTtsEnabled })} />
+            </Row>
+            <Row title="Voice engine">
+              <CustomSelect
+                selectedValue={settings.characterVoices.aiAssistant.voiceType}
+                onSelect={(value) => updateCharacterVoice({ voiceType: value as 'browser' | 'gemini' })}
+                options={[
+                  { value: 'gemini', label: 'Gemini voice' },
+                  { value: 'browser', label: 'Browser voice' },
+                ]}
+                className="w-44"
+              />
+            </Row>
+            {settings.characterVoices.aiAssistant.voiceType === 'gemini' ? (
+              <Row title="Gemini voice">
+                <CustomSelect
+                  selectedValue={settings.characterVoices.aiAssistant.ttsVoiceName}
+                  onSelect={(value) => updateCharacterVoice({ ttsVoiceName: value })}
+                  options={GEMINI_VOICES.map((v) => ({ value: v, label: v }))}
+                  className="w-44"
+                />
+              </Row>
+            ) : (
+              <Row title="Browser voice">
+                <CustomSelect
+                  selectedValue={settings.voiceURI || ''}
+                  onSelect={(value) => update({ voiceURI: value || null })}
+                  options={[{ value: '', label: 'Default voice' }, ...voices.map((v) => ({ value: v.voiceURI, label: `${v.name} (${v.lang})` }))]}
+                  className="w-56"
+                />
+              </Row>
+            )}
+            <Row title={`Speech rate · ${settings.speechRate.toFixed(1)}x`}>
+              <input type="range" min={0.5} max={2} step={0.1} value={settings.speechRate} onChange={(e) => update({ speechRate: Number(e.target.value) })} className="w-40" />
+            </Row>
+            <Row title={`Speech pitch · ${settings.speechPitch.toFixed(1)}`}>
+              <input type="range" min={0.5} max={2} step={0.1} value={settings.speechPitch} onChange={(e) => update({ speechPitch: Number(e.target.value) })} className="w-40" />
+            </Row>
+            <div className="pt-2">
+              <button onClick={testVoice} className="rounded-lg border border-gray-200 dark:border-slate-700 px-3 py-1.5 text-sm font-semibold">Test browser voice</button>
+            </div>
+          </Card>
+
+          <Card title="Microphone and input">
+            <Row title="Speech recognition language">
+              <CustomSelect
+                selectedValue={settings.speechRecognitionLanguage}
+                onSelect={(value) => update({ speechRecognitionLanguage: value })}
+                options={SPEECH_RECOGNITION_LANGUAGES.map((l) => ({ value: l.code, label: l.name }))}
+                className="w-56"
+              />
+            </Row>
+            <Row title="Voice commands" description="Listen for short commands in the assistant.">
+              <Toggle checked={settings.isVoiceCommandsEnabled} onChange={() => update({ isVoiceCommandsEnabled: !settings.isVoiceCommandsEnabled })} />
+            </Row>
+            <Row title="Continuous listening" description="Keep the microphone active until you stop it.">
+              <Toggle checked={settings.isContinuousListeningEnabled} onChange={() => update({ isContinuousListeningEnabled: !settings.isContinuousListeningEnabled })} />
+            </Row>
+          </Card>
+
+          <Card title="Volume">
+            {(
+              [
+                ['master', 'Master'],
+                ['aiAssistant', 'AI assistant'],
+                ['uiAndTools', 'Interface and tools'],
+              ] as const
+            ).map(([key, label]) => (
+              <Row key={key} title={`${label} · ${settings.volumes[key]}%`}>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={settings.volumes[key]}
+                  onChange={(e) => update({ volumes: { ...settings.volumes, [key]: Number(e.target.value) } })}
+                  className="w-40"
+                />
+              </Row>
+            ))}
+          </Card>
+        </div>
+      )}
+
+      {tab === 'security' && <SettingsSecurity settings={settings} onSave={onSave} />}
+
+      {tab === 'data' && (
+        <div className="space-y-4">
+          <Card title="Database">
+            <Row title="Engine" description="A SQLite database saved in the app's data folder.">
+              <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${isDatabaseReady() ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'}`}>
+                {isDatabaseReady() ? 'SQLite ready' : 'SQLite not available'}
+              </span>
+            </Row>
+            <Row title="Database size">
+              <span className="text-sm font-mono">{dbSize}</span>
+            </Row>
+            <Row title="Saved memories">
+              <span className="text-sm font-mono">{memoryCount}</span>
+            </Row>
+          </Card>
+
+          <Card title="Backup">
+            <p className="text-xs text-gray-500 dark:text-gray-400">Tick what the JSON backup should hold, then export.</p>
+            <label className="mt-3 flex cursor-pointer items-center gap-2 rounded-xl bg-gray-50 px-3 py-2 dark:bg-slate-900">
+              <input ref={selectAllRef} type="checkbox" checked={allSectionsChosen} onChange={toggleAllSections} className="h-4 w-4 accent-primary-600" />
+              <span className="text-sm font-semibold">Select all</span>
+              <span className="ml-auto text-xs text-gray-500 dark:text-gray-400">
+                {exportSections.length} of {BACKUP_SECTIONS.length}
+              </span>
+            </label>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {BACKUP_SECTIONS.map((section) => (
+                <label
+                  key={section.id}
+                  className={`flex cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 transition ${
+                    exportSections.includes(section.id)
+                      ? 'border-primary-300 bg-primary-50/60 dark:border-primary-800 dark:bg-primary-900/20'
+                      : 'border-gray-200 dark:border-slate-800'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={exportSections.includes(section.id)}
+                    onChange={() => toggleSection(section.id)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-primary-600"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold">{section.label}</span>
+                    <span className="block text-[11px] text-gray-500 dark:text-gray-400">{section.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                onClick={exportData}
+                disabled={!someSectionsChosen}
+                className="rounded-lg border border-gray-200 dark:border-slate-700 px-4 py-2 text-sm font-semibold disabled:opacity-50"
+              >
+                Export JSON backup
+              </button>
+              <button onClick={() => importRef.current?.click()} className="rounded-lg border border-gray-200 dark:border-slate-700 px-4 py-2 text-sm font-semibold">Import JSON backup</button>
+              <input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void importData(e.target.files?.[0])} />
+            </div>
+            {exportMessage && <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">{exportMessage}</p>}
+            {importMessage && <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">{importMessage}</p>}
+          </Card>
+
+          <Card title="Clean up">
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => setConfirmClearHistory(true)} className="rounded-lg border border-amber-300 dark:border-amber-800 px-4 py-2 text-sm font-semibold text-amber-700 dark:text-amber-300">Clear conversation history</button>
+              <button
+                onClick={() => {
+                  memoryService.clearAllMemories();
+                  setTick((t) => t + 1);
+                }}
+                disabled={memoryCount === 0}
+                className="rounded-lg border border-gray-200 dark:border-slate-700 px-4 py-2 text-sm font-semibold disabled:opacity-50"
+              >
+                Clear memories
+              </button>
+              <button onClick={() => setConfirmDelete(true)} className="rounded-lg border border-red-300 dark:border-red-900 px-4 py-2 text-sm font-semibold text-red-600 dark:text-red-400">Delete all data</button>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {tab === 'about' && (
+        <Card>
+          <h3 className="font-display text-2xl font-black">{APP_NAME}</h3>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Version {APP_VERSION} (rebuild)</p>
+          <p className="mt-4 text-sm text-gray-700 dark:text-gray-300">
+            My Court is a local-first AI workspace. It includes an AI assistant that can search the web, a notes editor
+            with an AI helper, history and daily summaries. All user data is stored in the app's SQLite
+            database in its data folder on this device.
+          </p>
+          <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+            The AI can make mistakes. Always check important information against an official source.
+          </p>
+        </Card>
+      )}
+
+      <ConfirmationModal
+        isOpen={confirmClearHistory}
+        onClose={() => setConfirmClearHistory(false)}
+        onConfirm={() => {
+          storageService.clearAllHistories();
+          setConfirmClearHistory(false);
+          setTick((t) => t + 1);
+        }}
+        title="Clear conversation history?"
+        confirmText="Clear history"
+        confirmButtonClass="!bg-amber-600 hover:!bg-amber-700"
+      >
+        <p className="text-sm text-gray-600 dark:text-gray-300">All saved conversations will be removed from the database.</p>
+      </ConfirmationModal>
+
+      <ConfirmationModal
+        isOpen={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          storageService.deleteAllUserData();
+          setConfirmDelete(false);
+          window.location.reload();
+        }}
+        title="Delete all data?"
+        confirmText="Delete everything"
+        confirmButtonClass="!bg-red-600 hover:!bg-red-700"
+      >
+        <p className="text-sm text-gray-600 dark:text-gray-300">
+          This removes your settings, profile, notes, conversations and memories from this device. It cannot be
+          undone.
+        </p>
+      </ConfirmationModal>
+    </div>
+  );
+};

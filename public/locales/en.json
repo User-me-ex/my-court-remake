@@ -1,0 +1,46 @@
+{
+  "sidebar": {
+    "home": "Home",
+    "profile": "Profile",
+    "aiAssistant": "Assistant",
+    "chat": "Chat",
+    "notes": "Editor",
+    "documents": "Documents",
+    "daily-summary": "Daily Summary",
+    "settings": "Settings"
+  },
+  "header": {
+    "pageTitle": {
+      "home": "Home",
+      "profile": "Profile",
+      "chat": "AI Assistant",
+      "notes": "Editor",
+      "documents": "Documents",
+      "daily-summary": "Daily Summary",
+      "settings": "Settings"
+    }
+  },
+  "home": {
+    "welcome": "Welcome, {{name}}",
+    "welcomeNoName": "Welcome",
+    "subtitle": "Your local-first legal AI workspace.",
+    "easyCases": "Easy Cases",
+    "normalCases": "Normal Cases",
+    "hardCases": "Hard Cases",
+    "challengeTitle": "Ready to practice?",
+    "challengeSubtitle": "Draft a case, research the law, and take notes."
+  },
+  "documents": {
+    "searchPlaceholder": "Search documents...",
+    "viewAction": "View",
+    "deleteConfirmTitle": "Delete Document?",
+    "deleteConfirmAction": "Yes, Delete",
+    "deleteConfirmBody": "Delete {{name}}?",
+    "noDocumentsTitle": "No documents yet",
+    "noDocumentsSubtitle": "Saved constitutions and evidence will appear here."
+  },
+  "dossier": {
+    "title": "Dossier",
+    "subtitle": "Case overview"
+  }
+}

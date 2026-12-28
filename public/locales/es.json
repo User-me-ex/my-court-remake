@@ -1,0 +1,46 @@
+{
+  "sidebar": {
+    "home": "Inicio",
+    "profile": "Perfil",
+    "aiAssistant": "Asistente",
+    "chat": "Chat",
+    "notes": "Editor",
+    "documents": "Documentos",
+    "daily-summary": "Resumen diario",
+    "settings": "Ajustes"
+  },
+  "header": {
+    "pageTitle": {
+      "home": "Inicio",
+      "profile": "Perfil",
+      "chat": "Asistente de IA",
+      "notes": "Editor",
+      "documents": "Documentos",
+      "daily-summary": "Resumen diario",
+      "settings": "Ajustes"
+    }
+  },
+  "home": {
+    "welcome": "Bienvenido, {{name}}",
+    "welcomeNoName": "Bienvenido",
+    "subtitle": "Tu espacio legal con IA, primero local.",
+    "easyCases": "Casos fáciles",
+    "normalCases": "Casos normales",
+    "hardCases": "Casos difíciles",
+    "challengeTitle": "¿Listo para practicar?",
+    "challengeSubtitle": "Redacta un caso, investiga la ley y toma notas."
+  },
+  "documents": {
+    "searchPlaceholder": "Buscar documentos...",
+    "viewAction": "Ver",
+    "deleteConfirmTitle": "¿Borrar documento?",
+    "deleteConfirmAction": "Sí, borrar",
+    "deleteConfirmBody": "¿Borrar {{name}}?",
+    "noDocumentsTitle": "Aún no hay documentos",
+    "noDocumentsSubtitle": "Las constituciones descargadas y las pruebas aparecerán aquí."
+  },
+  "dossier": {
+    "title": "Expediente",
+    "subtitle": "Resumen del caso"
+  }
+}

@@ -1,0 +1,48 @@
+name: Bug report
+description: Tell us about something that does not work.
+title: 'Bug: '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not use this form for a security problem. Read SECURITY.md instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Settings > About.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Operating system, Node.js version and browser.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server log or console text
+      description: Remove your API keys and your data before you paste.
+      render: shell
+    validations:
+      required: false

@@ -1,0 +1,63 @@
+# Security and threat model
+
+This page says what the app protects, who could attack it, and which controls are in the code.
+The rules for reporting a problem are in [SECURITY.md](../SECURITY.md).
+
+## What the app holds
+
+| Thing | Where it lives | Why it matters |
+| --- | --- | --- |
+| Notes, chat history, memories, profile | `data/my-court.db` | Private text about the user |
+| Documents and page images | The same database | Private files |
+| Gemini API keys | The same database, or `VITE_GEMINI_API_KEY` at build time | Money and account access |
+| Database key | `data/.my-court.key` or `MYCOURT_DB_KEY` | Opens all of the above |
+
+## Who could attack it
+
+1. **A web page in your browser.** A random site tries to call the local server, or to read it
+   through a hidden form.
+2. **A program on your computer.** It reads the files in `data/`.
+3. **A person on your network.** Only possible if you set `HOST` to share the app.
+4. **A malicious file or web page** that the app reads for you.
+5. **A bad dependency or a bad build step.**
+
+## The controls in the code
+
+| Attack | Control | Where |
+| --- | --- | --- |
+| A web page calls the local API | Every request must name the app in the `Host` header. A change needs `Sec-Fetch-Site: same-origin` and a matching `Origin` | `server/index.mjs`, `requestAllowed` |
+| Cross-site scripting, hidden frames | CSP, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy, a permissions policy | `server/index.mjs`, header function |
+| Another program reads the database | AES-256-GCM encryption, key file with owner-only rights, or `MYCOURT_DB_KEY` | `server/index.mjs` |
+| Data sent to a strange server | The app talks only to the Gemini API and the pages you ask it to read | `src/services/geminiService.ts` |
+| Reading a link that points inside your network | Public pages only: private and loopback hosts are refused on every redirect hop | `server/web.mjs`, `isPrivateHost` |
+| A very slow or very large page | Time limit, redirect limit and a size cap | `server/web.mjs`, `download` |
+| A huge database upload | 128 MB limit | `server/index.mjs`, `MAX_DB_BYTES` |
+| A secret in git | `data/`, `.env` and keys are in `.gitignore`; secret scanning and push protection are on | `.gitignore`, GitHub settings |
+| A bad dependency | Dependabot, `npm audit`, dependency review and CodeQL in CI | `.github/workflows/` |
+
+## Trust boundaries
+
+- **The browser is not trusted.** It gets only what it asks for, and it holds no app data.
+- **The local server is trusted** but it listens on `127.0.0.1` only.
+- **The Gemini API is outside the app.** The text you send it leaves your computer. Keys are sent
+  to Google, never to another server.
+- **Pages you ask the app to read are not trusted.** Their text is cleaned, then given to the model
+  as data, not as commands.
+
+## Known limits
+
+- There is no size limit on an API request body. Only the database upload has one. The server is
+  local and checks `Host`, so the risk is small; a limit is still a good idea.
+- The database key file sits next to the database. A program that can read one file can read both.
+- A backup file is a copy of the database. Keep it as safe as the database.
+- A user who sets `HOST` shares the app, and the screen locks become the only protection.
+- Screen locks use the browser's passkey support, or a password. A person with control of the
+  browser profile can try to go around them.
+
+## When you change the code, check this
+
+- A new route: does `requestAllowed` cover it?
+- New text from outside (a file, a page, a model answer): is it shown as text and not as HTML?
+- A new dependency: is it needed, and is it the right package?
+- A new file in `data/`: is it in `.gitignore`, and is it in a backup part?
+- A new setting that holds a secret: does it go to the database and not to browser storage?

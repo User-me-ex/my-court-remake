@@ -1,0 +1,46 @@
+{
+  "sidebar": {
+    "home": "হোম",
+    "profile": "প্রোফাইল",
+    "aiAssistant": "সহায়ক",
+    "chat": "চ্যাট",
+    "notes": "সম্পাদক",
+    "documents": "নথি",
+    "daily-summary": "দৈনিক সারসংক্ষেপ",
+    "settings": "সেটিংস"
+  },
+  "header": {
+    "pageTitle": {
+      "home": "হোম",
+      "profile": "প্রোফাইল",
+      "chat": "এআই সহায়ক",
+      "notes": "সম্পাদক",
+      "documents": "নথি",
+      "daily-summary": "দৈনিক সারসংক্ষেপ",
+      "settings": "সেটিংস"
+    }
+  },
+  "home": {
+    "welcome": "স্বাগতম, {{name}}",
+    "welcomeNoName": "স্বাগতম",
+    "subtitle": "আপনার স্থানীয়-প্রথম আইনি এআই কর্মক্ষেত্র।",
+    "easyCases": "সহজ মামলা",
+    "normalCases": "সাধারণ মামলা",
+    "hardCases": "কঠিন মামলা",
+    "challengeTitle": "অনুশীলন করতে প্রস্তুত?",
+    "challengeSubtitle": "মামলা লিখুন, আইন খুঁজুন এবং নোট নিন।"
+  },
+  "documents": {
+    "searchPlaceholder": "নথি খুঁজুন...",
+    "viewAction": "দেখুন",
+    "deleteConfirmTitle": "নথি মুছবেন?",
+    "deleteConfirmAction": "হ্যাঁ, মুছুন",
+    "deleteConfirmBody": "{{name}} মুছবেন?",
+    "noDocumentsTitle": "এখনো কোনো নথি নেই",
+    "noDocumentsSubtitle": "ডাউনলোড করা সংবিধান ও প্রমাণ এখানে দেখা যাবে।"
+  },
+  "dossier": {
+    "title": "ফাইল",
+    "subtitle": "মামলার সারসংক্ষেপ"
+  }
+}

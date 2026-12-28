@@ -1,0 +1,46 @@
+{
+  "sidebar": {
+    "home": "होम",
+    "profile": "प्रोफ़ाइल",
+    "aiAssistant": "सहायक",
+    "chat": "चैट",
+    "notes": "संपादक",
+    "documents": "दस्तावेज़",
+    "daily-summary": "दैनिक सारांश",
+    "settings": "सेटिंग्स"
+  },
+  "header": {
+    "pageTitle": {
+      "home": "होम",
+      "profile": "प्रोफ़ाइल",
+      "chat": "एआई सहायक",
+      "notes": "संपादक",
+      "documents": "दस्तावेज़",
+      "daily-summary": "दैनिक सारांश",
+      "settings": "सेटिंग्स"
+    }
+  },
+  "home": {
+    "welcome": "स्वागत है, {{name}}",
+    "welcomeNoName": "स्वागत है",
+    "subtitle": "आपका स्थानीय-प्रथम कानूनी एआई कार्यक्षेत्र।",
+    "easyCases": "आसान केस",
+    "normalCases": "सामान्य केस",
+    "hardCases": "कठिन केस",
+    "challengeTitle": "अभ्यास के लिए तैयार?",
+    "challengeSubtitle": "केस लिखें, कानून खोजें और नोट्स बनाएं।"
+  },
+  "documents": {
+    "searchPlaceholder": "दस्तावेज़ खोजें...",
+    "viewAction": "देखें",
+    "deleteConfirmTitle": "दस्तावेज़ हटाएं?",
+    "deleteConfirmAction": "हाँ, हटाएं",
+    "deleteConfirmBody": "{{name}} हटाएं?",
+    "noDocumentsTitle": "अभी कोई दस्तावेज़ नहीं",
+    "noDocumentsSubtitle": "डाउनलोड किए गए संविधान और सबूत यहां दिखाई देंगे।"
+  },
+  "dossier": {
+    "title": "फ़ाइल",
+    "subtitle": "केस का अवलोकन"
+  }
+}

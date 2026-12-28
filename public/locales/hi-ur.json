@@ -1,0 +1,46 @@
+{
+  "sidebar": {
+    "home": "होम",
+    "profile": "प्रोफ़ाइल",
+    "aiAssistant": "मददगार",
+    "chat": "गुफ़्तगू",
+    "notes": "ایڈیٹر",
+    "documents": "दस्तावेज़",
+    "daily-summary": "रोज़ाना ख़ुलासा",
+    "settings": "तंज़ीमात"
+  },
+  "header": {
+    "pageTitle": {
+      "home": "होम",
+      "profile": "प्रोफ़ाइल",
+      "chat": "एआई मददगार",
+      "notes": "ایڈیٹر",
+      "documents": "दस्तावेज़",
+      "daily-summary": "रोज़ाना ख़ुलासा",
+      "settings": "तंज़ीमात"
+    }
+  },
+  "home": {
+    "welcome": "ख़ुश आमदीद, {{name}}",
+    "welcomeNoName": "ख़ुश आमदीद",
+    "subtitle": "आपका लोकल-पहले क़ानूनी एआई कार्यक्षेत्र।",
+    "easyCases": "आसान केस",
+    "normalCases": "आम केस",
+    "hardCases": "मुश्किल केस",
+    "challengeTitle": "मश्क़ के लिए तैयार?",
+    "challengeSubtitle": "केस लिखें, क़ानून ढूंढें और नोट्स बनाएं।"
+  },
+  "documents": {
+    "searchPlaceholder": "दस्तावेज़ तलाशें...",
+    "viewAction": "देखें",
+    "deleteConfirmTitle": "दस्तावेज़ हटाएं?",
+    "deleteConfirmAction": "हाँ, हटाएं",
+    "deleteConfirmBody": "{{name}} हटाएं?",
+    "noDocumentsTitle": "अभी कोई दस्तावेज़ नहीं",
+    "noDocumentsSubtitle": "डाउनलोड किए गए संविधान और सबूत यहां दिखेंगे।"
+  },
+  "dossier": {
+    "title": "फ़ाइल",
+    "subtitle": "केस का ख़ुलासा"
+  }
+}

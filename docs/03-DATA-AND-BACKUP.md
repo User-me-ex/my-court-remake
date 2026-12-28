@@ -1,0 +1,84 @@
+# 03 — Data and backup
+
+## Where the data lives
+
+There is one data file: `data/my-court.db`. It is a SQLite database, encrypted on disk.
+
+- The app loads the file into the browser with sql.js and works in memory.
+- After a change the app sends the whole file back to the server. The server encrypts it and
+  writes it. Writes are queued, so two changes cannot overwrite each other.
+- The key is `data/.my-court.key`, readable only by your user account. On the first start the
+  server makes a random key. Set `MYCOURT_DB_KEY` (64 hex characters or base64) to give the key
+  yourself. If you lose the key, the database cannot be opened.
+- The file starts with the mark `MYCOURTD1`. The body is AES-256-GCM with a random IV and an
+  authentication tag, so a changed file is refused, not read.
+- `npm run db:key` prints the key. `npm run db:decrypt` writes a plain copy for inspection.
+
+**The browser keeps no app data.** There is no app value in `localStorage`. The only exception is
+a one-time move of old browser keys into the database, and the app deletes those keys after the
+move. If the database does not start, a red bar appears at the top of the app; the app does not
+fall back to browser storage.
+
+Internal names still say "my-court" (the file name, the old browser key prefix in the cleanup
+code). They are plumbing. They do not show in the interface.
+
+## Tables
+
+| Table | Columns | Holds |
+| --- | --- | --- |
+| `kv` | `key`, `value`, `updated_at` | Most data, as JSON text under a key |
+| `notes` | `id`, `last_modified`, `data` | Notes |
+| `memories` | `id`, `category`, `content`, `context`, `timestamp` | Facts the assistant remembers |
+
+The `kv` keys hold the settings, the conversations, the page documents, the uploads, the daily
+activity, the summaries, the language choice and the editor state.
+
+## How the app reads and writes
+
+Use `storageService` from `src/services/localStorageService.ts`. It is the only door to the data.
+
+- `getAppSettings()` / `saveAppSettings()` for settings and preferences.
+- `getUserProfile()` / `saveUserProfile()` for the profile.
+- Getters and setters for notes, memories, conversations, page documents, uploads, daily activity
+  and daily summaries.
+- `readEditorUi()` / `writeEditorUi()` for the small Editor choices (last open file, list tab).
+  They go to one key, `editor_ui_state`.
+
+Do not add a new `localStorage`, `sessionStorage` or `indexedDB` call. If a screen needs to
+remember something, add a field to the database.
+
+## Backup
+
+Settings → Data → **Export JSON backup**. A backup is a plain JSON file. Each part has its own
+checkbox:
+
+1. Settings and preferences
+2. Security (scan names, section passwords, locks)
+3. Language and app state
+4. API keys
+5. System prompts
+6. Profile
+7. Chats and history
+8. AI memories
+9. Notes
+10. Daily activity and summaries
+11. Page documents
+12. Uploaded documents
+
+The export counts the chosen parts, and the app tells you the file is plain text, so you must keep
+it safe.
+
+**Import JSON backup** merges the parts it finds into the current settings. It does not wipe the
+parts it does not find. A face scan or fingerprint works only on the device that made it, so a
+restored scan name does not unlock another device.
+
+## Deletion
+
+Settings → Data → **Clean up** has three buttons:
+
+- Clear conversation history (asks first).
+- Clear memories (works at once, and is greyed out when there are none).
+- Delete all data (asks first).
+
+`data/my-court.db.bak-<number>` is an older copy from a previous save. The app does not use it. You
+can delete it when you are sure you do not need it.

@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+tsconfig.tsbuildinfo
+sbom.cdx.json
+
+# Local app data: database, encryption key, uploads. Never commit these.
+data/
+
+# Secrets
+.env
+.env.*
+
+# Logs and temporary files
+*.log
+.tmp-*
+
+# Local tool state
+.antigravity/
+
+# Editors and OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

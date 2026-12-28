@@ -1,0 +1,35 @@
+name: Feature request
+description: Ask for a change or a new function.
+title: 'Request: '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is hard or missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should the app do? Keep it to one idea.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Other ways
+      description: What else did you try or think about?
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I read docs/02-FEATURES.md and this is not there.
+          required: true
+        - label: This request has no user data, API key or private text in it.
+          required: true

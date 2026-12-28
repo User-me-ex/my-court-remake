@@ -1,0 +1,98 @@
+# my-court-remake
+
+A local-first AI workspace that runs on your own computer.
+
+The app has an AI assistant, a page editor, document uploads, voice input and daily summaries.
+All your data stays on your computer, in one encrypted database file. There is no account and no
+cloud storage.
+
+Note: the app name shown on screen ("My Court") and the file names are old. They will change when a
+new name is chosen.
+
+## What it does
+
+- **Home**: a short start page.
+- **Profile**: your name, photo and details.
+- **Chat**: an AI assistant. It can search the web, read links, write notes and documents, and read
+  your uploaded files.
+- **Editor**: a notes list and a page editor with an AI helper.
+- **Documents**: PDF, image and text files that the assistant can read.
+- **Daily Summary**: today's activity and a saved summary.
+- **Settings**: appearance, models, voice, security, data backup and About.
+
+The interface has 7 languages: English, Bengali, German, Spanish, French, Hindi and Hindi (Urdu
+script).
+
+## Requirements
+
+- Node.js 22 or newer (tested on Node 24)
+- npm
+- A Gemini API key, for the AI features
+
+## Start it
+
+```bash
+npm install
+npm run dev
+```
+
+Open the address that the server prints. It uses port 3000. If that port is busy, it uses the next
+free port and says so in the log.
+
+Add your API key in **Settings > Models**. You can also put it in a `.env` file before the build:
+
+```
+VITE_GEMINI_API_KEY=your-key-here
+```
+
+For a production build:
+
+```bash
+npm run build
+npm start        # http://localhost:8791, serves dist/
+```
+
+The server listens on `127.0.0.1` only. Set `HOST` to share it on your network; read the warning in
+`docs/01-ARCHITECTURE.md` first.
+
+## Your data
+
+- The database is `data/my-court.db`. It is encrypted with AES-256-GCM.
+- The key is `data/.my-court.key`, or the `MYCOURT_DB_KEY` environment variable (64 hex characters,
+  or base64). Keep the key. Without it the database cannot be opened.
+- `MYCOURT_DATA_DIR` moves the data folder.
+- `PORT` sets the port.
+- The `data/` folder is in `.gitignore`. Never commit it.
+
+Settings > Data makes a backup and restores one. Each backup part has its own checkbox.
+
+## Commands
+
+| Command | Job |
+| --- | --- |
+| `npm run dev` | Development server on port 3000 |
+| `npm run build` | Type check, then build to `dist/` |
+| `npm start` | Production server on port 8791 |
+| `npm test` | Run the test suite |
+| `npm run lint` | Run ESLint |
+| `npm run db:key` | Make a new database key |
+| `npm run db:decrypt` | Make an unencrypted copy of the database |
+
+## Documentation
+
+Start at [docs/README.md](docs/README.md). The pages there describe the architecture, the features,
+the data and backup, and the development setup.
+
+## Security
+
+Read [SECURITY.md](SECURITY.md) before you report a security problem. Do not open a public issue for
+it.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md). By taking part you agree to the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
