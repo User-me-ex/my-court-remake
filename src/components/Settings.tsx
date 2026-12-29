@@ -9,6 +9,7 @@ import { memoryService } from '../services/memoryService';
 import { exportDatabase, isDatabaseReady } from '../services/sqliteService';
 import { downloadBlob } from '../services/fileService';
 import { decryptBackup, encryptBackup, isEncryptedBackup } from '../services/backupCrypto';
+import { probeLocalModel } from '../services/localModelService';
 import { SETTINGS_TAB_EVENT, consumePendingSettingsTab } from '../services/appEvents';
 import { ConfirmationModal } from './ConfirmationModal';
 import { CustomSelect } from './CustomSelect';
@@ -101,6 +102,8 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
   const importRef = useRef<HTMLInputElement>(null);
   const [tick, setTick] = useState(0);
   const [modelState, setModelState] = useState(getModelState());
+  const [localTest, setLocalTest] = useState<string | null>(null);
+  const [localBusy, setLocalBusy] = useState(false);
 
   useEffect(() => subscribeModels(setModelState), []);
 
@@ -137,6 +140,20 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
         : 'Using the built-in model list.';
 
   const update = (patch: Partial<AppSettings>) => onSave({ ...settings, ...patch });
+
+  /** Ask the local model server which models it holds. */
+  const testLocalModel = async () => {
+    setLocalBusy(true);
+    setLocalTest('Asking the local server…');
+    const result = await probeLocalModel({
+      baseUrl: settings.localModel.baseUrl,
+      model: settings.localModel.model,
+      apiKey: settings.localModel.apiKey,
+    });
+    const names = result.models.slice(0, 5).join(', ');
+    setLocalTest(result.ok && names ? `${result.message} Models: ${names}` : result.message);
+    setLocalBusy(false);
+  };
 
   const memoryCount = useMemo(() => {
     void tick;
@@ -472,6 +489,60 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
               </button>
             </Row>
             <p className={`pt-2 text-xs ${modelState.error ? 'text-red-500' : 'text-gray-500 dark:text-gray-400'}`}>{modelStatus}</p>
+          </Card>
+
+          <Card title="Local model">
+            <Row
+              title="Use a local model"
+              description="Sends chat, notes, Editor help and Daily Summary to a model on this computer, such as Ollama or LM Studio. Your text then stays on this computer. The local server must allow this app to call it (CORS). Live AI voice still uses Gemini, because a live voice link needs Google's own service."
+            >
+              <Toggle
+                checked={settings.localModel.enabled}
+                onChange={() => update({ localModel: { ...settings.localModel, enabled: !settings.localModel.enabled } })}
+              />
+            </Row>
+            <Row title="Server address" description="The address of the local server. Keep the /v1 on the end.">
+              <input
+                value={settings.localModel.baseUrl}
+                onChange={(event) => update({ localModel: { ...settings.localModel, baseUrl: event.target.value } })}
+                placeholder="http://127.0.0.1:11434/v1"
+                spellCheck={false}
+                className="w-full max-w-sm rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+              />
+            </Row>
+            <Row title="Model name" description="The exact name that the server lists, for example llama3.2. The Test button shows the names.">
+              <input
+                value={settings.localModel.model}
+                onChange={(event) => update({ localModel: { ...settings.localModel, model: event.target.value } })}
+                placeholder="llama3.2"
+                spellCheck={false}
+                className="w-full max-w-sm rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+              />
+            </Row>
+            <Row title="Key (optional)" description="Most local servers need no key. Fill this only when your server asks for one.">
+              <input
+                type="password"
+                value={settings.localModel.apiKey}
+                onChange={(event) => update({ localModel: { ...settings.localModel, apiKey: event.target.value } })}
+                placeholder="No key"
+                autoComplete="off"
+                className="w-full max-w-sm rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+              />
+            </Row>
+            <Row title="Connection" description="Asks the local server which models it holds. A stopped server shows a short message.">
+              <button
+                onClick={() => void testLocalModel()}
+                disabled={localBusy}
+                className="rounded-lg border border-gray-200 dark:border-slate-700 px-3 py-2 text-xs font-bold hover:border-primary-400 disabled:opacity-50"
+              >
+                {localBusy ? 'Testing…' : 'Test'}
+              </button>
+            </Row>
+            {localTest && (
+              <p className={`pt-2 text-xs ${localTest.startsWith('Connected') ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>
+                {localTest}
+              </p>
+            )}
           </Card>
 
           <Card title="Behaviour">

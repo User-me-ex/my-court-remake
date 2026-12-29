@@ -239,6 +239,7 @@ const DEFAULT_APP_SETTINGS: AppSettings = {
   },
   summaryModelManual: false,
   embeddingModel: EMBEDDING_MODEL_ID,
+  localModel: { enabled: false, baseUrl: 'http://127.0.0.1:11434/v1', model: '', apiKey: '' },
   isMemoryEnabled: true,
   isTemporaryChat: false,
   customPrompts: { aiAssistant: '', notesAssistant: '', documentsAssistant: '' },
@@ -394,6 +395,7 @@ export const storageService = {
     delete (merged as { autosaveNotesDuration?: number }).autosaveNotesDuration;
     merged.autosaveNotesDelayMs = Math.max(100, Math.min(60000, Number(merged.autosaveNotesDelayMs) || 5000));
     merged.interactionLimits = { ...DEFAULT_APP_SETTINGS.interactionLimits, ...saved.interactionLimits };
+    merged.localModel = { ...DEFAULT_APP_SETTINGS.localModel, ...saved.localModel };
     merged.globalLockConfig = { ...DEFAULT_APP_SETTINGS.globalLockConfig, ...saved.globalLockConfig };
     merged.individualLockConfigs = { ...saved.individualLockConfigs };
     merged.faceProfiles = saved.faceProfiles || [];

@@ -16,6 +16,7 @@ import { NEW_CHAT_EVENT, consumePendingNewChat } from '../services/appEvents';
 import { ConfirmationModal } from './ConfirmationModal';
 import { LinkifiedText } from './LinkifiedText';
 import { getModelForRole, getModelLabel } from '../services/geminiService';
+import { isLocalModelReady } from '../services/localAssistant';
 import {
   CheckIcon,
   CopyIcon,
@@ -270,8 +271,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
   const handleSend = async () => {
     const text = input.trim();
     if ((!text && !attachment) || isGenerating) return;
-    if (!settings.geminiApiKey) {
-      setError('Add your Gemini API key in Settings to use the assistant.');
+    /* A local model needs no Google key. */
+    if (!settings.geminiApiKey && !isLocalModelReady()) {
+      setError('Add your Gemini API key in Settings to use the assistant, or turn on a local model.');
       return;
     }
     setError(null);

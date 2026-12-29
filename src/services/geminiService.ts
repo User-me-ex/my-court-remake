@@ -10,6 +10,8 @@ import { memoryService, saveMemoryTool, forgetMemoryTool } from './memoryService
 import { quotasService } from './quotasService';
 import { ASSISTANT_TOOLS, buildAssistantInstruction, buildDocumentReadingInstruction, executeAssistantTool } from './assistantCore';
 import type { AssistantToolResult } from './assistantCore';
+import { getLocalModelConfig, isLocalModelReady, runLocalAssistantTurn } from './localAssistant';
+import { localChat } from './localModelService';
 
 export type ModelRole = 'global' | 'aiAssistant' | 'notes' | 'navigation' | 'summary' | 'liveVoice' | 'live';
 
@@ -501,6 +503,11 @@ export const runAssistantTurn = async (options: AssistantTurnOptions): Promise<A
     contents.push({ role: 'user', parts: [{ text: 'Please continue.' }] });
   }
 
+  /* The user chose a local model: the same instruction and tools go to that server. */
+  if (isLocalModelReady()) {
+    return runLocalAssistantTurn({ history, instruction, onChunk, onStatus, maxRounds });
+  }
+
   const actions: string[] = [];
   let fullText = '';
   const rounds = maxRounds ?? 4;
@@ -657,6 +664,17 @@ export const runAssistantTurn = async (options: AssistantTurnOptions): Promise<A
 };
 
 export const generateDailySummary = async (events: string): Promise<string> => {
+  if (isLocalModelReady()) {
+    try {
+      const result = await localChat(getLocalModelConfig(), [
+        { role: 'system', content: 'You write short daily summaries. Use simple words and short sentences.' },
+        { role: 'user', content: `Summarize activities: ${events}` },
+      ]);
+      if (result.text) return result.text;
+    } catch {
+      /* the local server is off: use Gemini below */
+    }
+  }
   return callGeminiWithRetry(async (model) => {
     const ai = getTextClient();
     const response = await withTimeout(ai.models.generateContent({ model: model || DEFAULT_MODEL_ID, contents: [{ parts: [{ text: `Summarize activities: ${events}` }] }] }), AI_RESPONSE_TIMEOUT, 'daily');

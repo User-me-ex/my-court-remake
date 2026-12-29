@@ -92,6 +92,28 @@ npm start        # http://localhost:8791, serves dist/
 The server listens on `127.0.0.1` only. Set `HOST` to share it on your network; read the warning in
 `docs/01-ARCHITECTURE.md` first.
 
+## Use your own local model (no Google key)
+
+A model on your own computer can do the text work: chat, notes, Editor help and Daily Summary.
+Open **Settings > AI & Models > Local model** and set:
+
+- **Server address**: `http://127.0.0.1:11434/v1` for Ollama, or `http://127.0.0.1:1234/v1` for
+  LM Studio.
+- **Model name**: the exact name that the server lists, for example `llama3.2`.
+- **Key (optional)**: leave it empty unless your server asks for one.
+
+Press **Test**. It shows the model names of the server. Then turn on **Use a local model**.
+
+- The app calls the local server straight from the browser, so the server must allow CORS. Ollama
+  allows local addresses by default. LM Studio has an **Enable CORS** switch.
+- The page's security policy allows calls to `127.0.0.1`, `localhost` and `[::1]` on any port, for
+  this reason.
+- The assistant tools work as usual, but a small local model calls them less well. Use a larger
+  model when a tool call fails.
+- **Live AI voice still uses Gemini.** The live voice link is Google's own service. A local model
+  can answer text, but it cannot take part in that live link.
+- With a local model on, no Google key is needed for chat and notes.
+
 ## Windows app (.exe)
 
 A user who does not want Node.js can get one file instead. On a computer with Node.js, run:

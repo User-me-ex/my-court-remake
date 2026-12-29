@@ -8,6 +8,10 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- A local model option in Settings > AI & Models: the user sets the address of an OpenAI-format
+  server on the computer (Ollama, LM Studio, llama.cpp or vLLM), a model name and an optional key.
+  Chat, notes, Editor help and Daily Summary then use that model, and no Google key is needed.
+  `tests/localModel.test.mjs` covers the adapter. Live AI voice still uses Gemini.
 - `npm run build:exe` packs the app into one `release/MyCourt.exe` (about 93 MB). A user without
   Node.js can double-click it: it unpacks itself to `%LOCALAPPDATA%\my-court`, keeps the database
   in `%APPDATA%\my-court` and opens the browser.

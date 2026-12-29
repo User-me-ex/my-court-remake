@@ -30,7 +30,7 @@ The rules for reporting a problem are in [SECURITY.md](../SECURITY.md).
 | Dangerous HTML in a saved note | Scripts, frames, images, handlers and unsafe links are removed on load | `src/utils/sanitizeHtml.ts` |
 | Another program reads the database | AES-256-GCM encryption, key file with owner-only rights, or `MYCOURT_DB_KEY` | `server/index.mjs` |
 | Someone opens the app on your computer | Optional database password: the key file is encrypted with a scrypt key, and the app answers 423 until the password is entered | `server/index.mjs`, `src/components/DatabaseUnlockScreen.tsx` |
-| Data sent to a strange server | The app talks only to the Gemini API and the pages you ask it to read | `src/services/geminiService.ts` |
+| Data sent to a strange server | The app talks only to the Gemini API, the local model server the user sets (a loopback address only, because the page may call `127.0.0.1`, `localhost` and `[::1]` on any port), and the pages you ask it to read | `src/services/geminiService.ts`, `src/services/localModelService.ts`, CSP in `server/index.mjs` |
 | Reading a link that points inside your network | Public pages only: private and loopback hosts are refused on every redirect hop | `server/web.mjs`, `isPrivateHost` |
 | A very slow or very large page | Time limit, redirect limit and a size cap | `server/web.mjs`, `download` |
 | A huge database upload | 128 MB limit | `server/index.mjs`, `MAX_DB_BYTES` |
@@ -43,6 +43,9 @@ The rules for reporting a problem are in [SECURITY.md](../SECURITY.md).
 - **The local server is trusted** but it listens on `127.0.0.1` only.
 - **The Gemini API is outside the app.** The text you send it leaves your computer. Keys are sent
   to Google, never to another server.
+- **A local model server is chosen by the user.** The app sends the same text to it, and that text
+  stays on the computer. A wrong address is refused by the page's security policy unless it names
+  a loopback host.
 - **Pages you ask the app to read are not trusted.** Their text is cleaned, then given to the model
   as data, not as commands.
 

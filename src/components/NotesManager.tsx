@@ -7,6 +7,7 @@ import { requestOpenPageDocument } from '../services/appEvents';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { LinkifiedText } from './LinkifiedText';
 import { getModelForRole, getModelLabel } from '../services/geminiService';
+import { isLocalModelReady } from '../services/localAssistant';
 import { ConfirmationModal } from './ConfirmationModal';
 import { BotIcon, CheckIcon, FileIcon, PlusIcon, SearchIcon, SparklesIcon, TrashIcon, XIcon } from './Icons';
 
@@ -326,8 +327,9 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ settings, language, 
 
   const askAi = async () => {
     if (!aiPrompt.trim() || aiLoading) return;
-    if (!settings.geminiApiKey) {
-      setAiError('Add your Gemini API key in Settings first.');
+    /* A local model needs no Google key. */
+    if (!settings.geminiApiKey && !isLocalModelReady()) {
+      setAiError('Add your Gemini API key in Settings first, or turn on a local model.');
       return;
     }
     setAiLoading(true);

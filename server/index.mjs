@@ -166,7 +166,8 @@ const applySecurityHeaders = (res) => {
     "img-src 'self' data: blob: https:",
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
-    "connect-src 'self' ws: wss: https:",
+    /* Local model servers (Ollama, LM Studio) listen on a loopback address and a port of their own. */
+    "connect-src 'self' ws: wss: https: http://127.0.0.1:* http://localhost:* http://[::1]:*",
   ].join('; ');
   res.setHeader('Content-Security-Policy', csp);
   res.setHeader('X-Content-Type-Options', 'nosniff');

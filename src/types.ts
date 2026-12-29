@@ -262,6 +262,8 @@ export interface AppSettings {
   summaryModelManual: boolean;
   /* The model that turns long documents into numbers (embeddings) for search. */
   embeddingModel: string;
+  /** A model on the user's own computer, in the OpenAI format. Off by default. */
+  localModel: { enabled: boolean; baseUrl: string; model: string; apiKey: string };
   isMemoryEnabled: boolean;
   isTemporaryChat: boolean;
   customPrompts: {
