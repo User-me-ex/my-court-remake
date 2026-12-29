@@ -14,18 +14,34 @@ new name is chosen.
 AI coding tools wrote most of this code, and AI tools also wrote the tests and the documentation.
 The tools that took part in this project:
 
-- **Freebuff** ([https://freebuff.com](https://freebuff.com)): a free AI coding tool. Its agent
-  is Buffy.
-- **Google Antigravity** ([https://antigravity.google](https://antigravity.google)): Google's agent
-  platform, as an app, a command-line program and editor extensions.
-- **OpenCode** ([https://opencode.ai](https://opencode.ai)): an open source coding agent for the
-  terminal, the desktop and your own scripts. It works with many model providers.
-- **9Router** ([https://9router.com](https://9router.com), source code on
-  [github.com/decolua/9router](https://github.com/decolua/9router)): a local router that sends one
-  OpenAI-style request to many AI providers and models, with fallback when a limit is reached.
-  Coding tools point at it for other APIs and models.
-- **Gemini** ([https://ai.google.dev/gemini-api](https://ai.google.dev/gemini-api)): the model that
-  the app itself calls for its AI features.
+- **Freebuff**
+  - Website: [https://freebuff.com](https://freebuff.com)
+  - Source code: [https://github.com/CodebuffAI/freebuff](https://github.com/CodebuffAI/freebuff)
+    (Apache-2.0)
+  - A free AI coding tool. Its agent is Buffy.
+- **Google Antigravity**
+  - Website: [https://antigravity.google](https://antigravity.google)
+  - Source code: not public. The program is closed source. The CLI repository
+    [https://github.com/google-antigravity/antigravity-cli](https://github.com/google-antigravity/antigravity-cli)
+    holds only notes and examples. The Python SDK,
+    [https://github.com/google-antigravity/antigravity-sdk-python](https://github.com/google-antigravity/antigravity-sdk-python),
+    is Apache-2.0, but it needs a program that comes from PyPI.
+  - Google's agent platform, as an app, a command-line program and editor extensions.
+- **OpenCode**
+  - Website: [https://opencode.ai](https://opencode.ai)
+  - Source code: [https://github.com/anomalyco/opencode](https://github.com/anomalyco/opencode) (MIT)
+  - An open source coding agent for the terminal, the desktop and your own scripts. It works with
+    many model providers.
+- **9Router**
+  - Website: [https://9router.com](https://9router.com)
+  - Source code: [https://github.com/decolua/9router](https://github.com/decolua/9router)
+  - A local router that sends one OpenAI-style request to many AI providers and models, with
+    fallback when a limit is reached. Coding tools point at it for other APIs and models.
+- **Gemini**
+  - Website: [https://ai.google.dev/gemini-api](https://ai.google.dev/gemini-api)
+  - SDK source code: [https://github.com/googleapis/js-genai](https://github.com/googleapis/js-genai)
+    (Apache-2.0). This is the `@google/genai` package that the app uses.
+  - The model that the app itself calls for its AI features. The model is not open source.
 
 These tools are not needed to run the app. Read the code before you trust it with important work,
 and test every change. The app is a helper, not a lawyer: it can be wrong.
