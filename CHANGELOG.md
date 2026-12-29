@@ -8,6 +8,9 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- `npm run build:exe` packs the app into one `release/MyCourt.exe` (about 93 MB). A user without
+  Node.js can double-click it: it unpacks itself to `%LOCALAPPDATA%\my-court`, keeps the database
+  in `%APPDATA%\my-court` and opens the browser.
 - Embeddings for long uploaded documents. Two new assistant tools: `embedDocuments` cuts a long
   file (about 100 pages or more) into parts and saves the numbers in the app database;
   `searchDocuments` finds the best parts for a question. A short file is still read directly.

@@ -10,8 +10,28 @@
 | `npm start` | Serve `dist/` at `http://localhost:8791` |
 | `npm run lint` | Run ESLint on the project |
 | `npm test` | Run the unit tests in `tests/` with `node --test` |
+| `npm run build:exe` | Build the app, then pack it into `release/MyCourt.exe` |
 | `npm run db:key` | Print the database key |
 | `npm run db:decrypt` | Write a plain copy of the database |
+
+## The Windows app
+
+`npm run build:exe` runs `scripts/build-exe.mjs`. The script:
+
+1. runs `npm run build`.
+2. packs `server/index.mjs` into one CommonJS file with esbuild. `vite` stays outside, because
+   only `npm run dev` needs it.
+3. packs every file of `dist/` into the exe as a Node single executable application (SEA),
+   with a `manifest` asset that lists the names.
+4. copies `node.exe` to `release/MyCourt.exe` and writes the packed files into it with `postject`.
+
+The exe is about 93 MB. At start it writes the packed files to
+`%LOCALAPPDATA%\my-court\app-<fingerprint>`, uses `%APPDATA%\my-court` for the database, and
+opens the browser. `MYCOURT_NO_BROWSER=1` stops the browser from opening, and `MYCOURT_DATA_DIR`
+still moves the database.
+
+The server code must stay free of top-level `await`, because the packed file is CommonJS. The
+port probe and the Vite start are wrapped in functions for that reason.
 
 ## Ports and host
 

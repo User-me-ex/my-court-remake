@@ -10,13 +10,85 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isSea, getRawAsset } from 'node:sea';
 import { webMiddleware } from './web.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '..', 'dist');
+/** The folder of this file. In the packed .exe there is no file path, so use the start folder. */
+const here = (() => {
+  try {
+    return path.dirname(fileURLToPath(import.meta.url));
+  } catch {
+    return process.cwd();
+  }
+})();
 const devMode = process.argv.includes('--dev') || process.env.NODE_ENV === 'development';
+const runningAsExe = isSea();
+
+/* ------------------------- Running as one .exe file ----------------------- */
+/**
+ * The .exe holds the built app as packed files. On the first start of a new
+ * build, copy them into a folder on this computer and serve the app from there.
+ * The folder name holds a fingerprint of the files, so a new .exe never mixes
+ * with an old copy.
+ */
+const unpackPackedApp = () => {
+  if (!runningAsExe) return null;
+  let list;
+  try {
+    list = JSON.parse(Buffer.from(getRawAsset('manifest')).toString('utf8'));
+  } catch {
+    return null;
+  }
+  const hash = crypto.createHash('sha256');
+  const files = list.map(([name, key]) => {
+    const data = Buffer.from(getRawAsset(key));
+    hash.update(name).update(data);
+    return [name, data];
+  });
+  const stamp = hash.digest('hex').slice(0, 12);
+  const localBase = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  const parent = path.join(localBase, 'my-court');
+  const target = path.join(parent, `app-${stamp}`);
+  if (fs.existsSync(path.join(target, 'index.html'))) return target;
+  const temp = `${target}.new-${process.pid}`;
+  fs.rmSync(temp, { recursive: true, force: true });
+  for (const [name, data] of files) {
+    const file = path.join(temp, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, data);
+  }
+  fs.rmSync(target, { recursive: true, force: true });
+  fs.renameSync(temp, target);
+  for (const entry of fs.readdirSync(parent)) {
+    if (!entry.startsWith('app-') || entry === path.basename(target) || entry.includes('.new-')) continue;
+    try {
+      fs.rmSync(path.join(parent, entry), { recursive: true, force: true });
+    } catch {
+      /* an old copy is still open: keep it, the next start removes it */
+    }
+  }
+  return target;
+};
+
+const packedApp = unpackPackedApp();
+const root = packedApp || path.resolve(here, '..', 'dist');
+
+/** Open the app in the browser that the computer already has. */
+const openBrowser = (url) => {
+  try {
+    const open = (command, args) =>
+      spawn(command, args, { detached: true, stdio: 'ignore' }).unref();
+    if (process.platform === 'win32') open('cmd', ['/c', 'start', '', url]);
+    else if (process.platform === 'darwin') open('open', [url]);
+    else open('xdg-open', [url]);
+  } catch {
+    /* the address is also printed below */
+  }
+};
 
 /* --------------------------- Local-only access ---------------------------- */
 /**
@@ -43,10 +115,12 @@ const isPortFree = (value) =>
 
 /** Use the preferred port, or the next free port when another app holds it. */
 let port = preferredPort;
-for (let step = 0; step < PORT_TRIES; step += 1) {
-  if (await isPortFree(port)) break;
-  port += 1;
-}
+const choosePort = async () => {
+  for (let step = 0; step < PORT_TRIES; step += 1) {
+    if (await isPortFree(port)) return;
+    port += 1;
+  }
+};
 
 /** The Host header and the Origin header must name this app (blocks DNS rebinding). */
 const allowedHosts = new Set();
@@ -56,8 +130,13 @@ const addLocalName = (name) => {
   allowedHosts.add(`${name}:${port}`);
   allowedOrigins.add(`http://${name}:${port}`);
 };
-['localhost', '127.0.0.1', '[::1]'].forEach(addLocalName);
-if (sharedOnPurpose) addLocalName(host.toLowerCase());
+/** Call again after choosePort(), because the port can change. */
+const buildAllowedNames = () => {
+  allowedHosts.clear();
+  allowedOrigins.clear();
+  ['localhost', '127.0.0.1', '[::1]'].forEach(addLocalName);
+  if (sharedOnPurpose) addLocalName(host.toLowerCase());
+};
 
 const hostHeaderAllowed = (value) =>
   sharedOnPurpose || (typeof value === 'string' && allowedHosts.has(value.trim().toLowerCase()));
@@ -207,7 +286,10 @@ const serveStatic = (req, res, pathname) => {
  */
 const dataDir = process.env.MYCOURT_DATA_DIR
   ? path.resolve(process.env.MYCOURT_DATA_DIR)
-  : path.resolve(here, '..', 'data');
+  : runningAsExe
+    ? path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'my-court')
+    : path.resolve(here, '..', 'data');
+fs.mkdirSync(dataDir, { recursive: true });
 const dbFile = path.join(dataDir, 'my-court.db');
 const MAX_DB_BYTES = 128 * 1024 * 1024;
 let writeQueue = Promise.resolve();
@@ -660,7 +742,8 @@ const server = http.createServer((req, res) => {
   serveStatic(req, res, url.pathname);
 });
 
-if (devMode) {
+/** Start Vite inside this server (development only). */
+const startVite = async () => {
   const { createServer } = await import('vite');
   vite = await createServer({
     server: {
@@ -669,23 +752,45 @@ if (devMode) {
     },
     appType: 'spa',
   });
+};
+
+const startListening = async () => {
+  await choosePort();
+  buildAllowedNames();
+  server.on('error', (error) => {
+    if (error?.code === 'EADDRINUSE') {
+      console.error(`Port ${port} is busy. Set PORT to another number and start again.`);
+      console.error(`Example: PORT=4100 npm run dev`);
+    } else {
+      console.error('The server stopped:', error);
+    }
+    process.exit(1);
+  });
+
+  server.listen(port, host, () => {
+    const where = sharedOnPurpose ? `http://${host}:${port}` : `http://localhost:${port}`;
+    if (port !== preferredPort) {
+      console.log(`Port ${preferredPort} is busy, so the app uses port ${port}.`);
+    }
+    console.log(`My Court is running at ${where}${devMode ? ' (development)' : ''}`);
+    console.log(`Listening on ${host} only. Database: ${dbFile} (encrypted)`);
+    if (runningAsExe) {
+      console.log('Keep this window open while you use the app. Close it to stop My Court.');
+      if (process.env.MYCOURT_NO_BROWSER !== '1') openBrowser(where);
+    }
+  });
+};
+
+if (devMode) {
+  startVite()
+    .then(startListening)
+    .catch((error) => {
+      console.error('The server did not start:', error);
+      process.exit(1);
+    });
+} else {
+  startListening().catch((error) => {
+    console.error('The server did not start:', error);
+    process.exit(1);
+  });
 }
-
-server.on('error', (error) => {
-  if (error?.code === 'EADDRINUSE') {
-    console.error(`Port ${port} is busy. Set PORT to another number and start again.`);
-    console.error(`Example: PORT=4100 npm run dev`);
-  } else {
-    console.error('The server stopped:', error);
-  }
-  process.exit(1);
-});
-
-server.listen(port, host, () => {
-  const where = sharedOnPurpose ? `http://${host}:${port}` : `http://localhost:${port}`;
-  if (port !== preferredPort) {
-    console.log(`Port ${preferredPort} is busy, so the app uses port ${port}.`);
-  }
-  console.log(`My Court is running at ${where}${devMode ? ' (development)' : ''}`);
-  console.log(`Listening on ${host} only. Database: ${dbFile} (encrypted)`);
-});

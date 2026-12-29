@@ -92,6 +92,28 @@ npm start        # http://localhost:8791, serves dist/
 The server listens on `127.0.0.1` only. Set `HOST` to share it on your network; read the warning in
 `docs/01-ARCHITECTURE.md` first.
 
+## Windows app (.exe)
+
+A user who does not want Node.js can get one file instead. On a computer with Node.js, run:
+
+```bash
+npm install
+npm run build:exe
+```
+
+This writes `release/MyCourt.exe` (about 93 MB). A double click starts the app and opens the
+browser. That user needs no Node.js, no npm and no build steps.
+
+- The case database goes to `%APPDATA%\my-court\my-court.db`, with the key beside it.
+- The exe copies the app files to `%LOCALAPPDATA%\my-court\app-<fingerprint>` on the first start.
+  A new build gets a new folder, and the old folder is removed.
+- Keep the black window open while you use the app. Close it to stop the app.
+- Windows shows "Windows protected your PC" for an unsigned exe. Press **More info**, then
+  **Run anyway**. A signing certificate removes that warning but costs money.
+- The exe still needs a Gemini API key in **Settings > Models**.
+- Make a new exe after a code change. There is no self-update.
+- The build runs on Windows. A Mac or Linux app needs its own build on that system.
+
 ## Your data
 
 - The database is `data/my-court.db`. It is encrypted with AES-256-GCM.

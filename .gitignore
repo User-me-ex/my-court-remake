@@ -25,3 +25,7 @@ data/
 Thumbs.db
 .vscode/
 .idea/
+
+# Packed Windows app
+release/
+.exe-build/
