@@ -6,7 +6,8 @@ import type { AppView, ChatMessage, Language } from '../types';
 import { liveTranscriptService } from '../services/liveTranscriptService';
 import { getLiveModelChain } from '../services/geminiService';
 import { explainGeminiError } from '../services/errorText';
-import { ASSISTANT_TOOLS, buildAssistantInstruction, buildDocumentReadingInstruction, executeAssistantTool } from '../services/assistantCore';
+import { ASSISTANT_TOOLS, buildAssistantInstruction, buildDocumentReadingInstruction, buildNotesHelperInstruction, executeAssistantTool } from '../services/assistantCore';
+import { storageService } from '../services/localStorageService';
 import { appendTranscriptText } from '../services/liveTranscriptText';
 
 const INPUT_RATE = 16000;
@@ -49,8 +50,15 @@ const toBase64 = (bytes: Uint8Array): string => {
   return btoa(binary);
 };
 
-const instructionsFor = (languageName: string, currentView?: AppView): string =>
-  buildAssistantInstruction({ languageName, isVoice: true, currentView }) + buildDocumentReadingInstruction();
+/* Live AI reads the user's prompts from Settings when the session starts. */
+const instructionsFor = (languageName: string, currentView?: AppView): string => {
+  const customInstruction = storageService.getAppSettings().customPrompts.aiAssistant?.trim() || undefined;
+  return (
+    buildAssistantInstruction({ languageName, isVoice: true, currentView, customInstruction }) +
+    buildNotesHelperInstruction() +
+    buildDocumentReadingInstruction()
+  );
+};
 
 const CONTEXT_TURNS = 12;
 const CONTEXT_MAX_CHARS = 2500;

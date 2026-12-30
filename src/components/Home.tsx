@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { AppView } from '../types';
 import { storageService } from '../services/localStorageService';
-import { ChatIcon, NotesIcon, GavelIcon, SparklesIcon } from './Icons';
+import { ChatIcon, NotesIcon, GavelIcon } from './Icons';
 
 interface HomeProps {
   userName?: string;
@@ -57,20 +57,6 @@ export const Home: React.FC<HomeProps> = ({ userName, setView }) => {
             Ask the AI, take notes and edit documents. All data stays in the app's own SQLite
             database on this device.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <button
-              onClick={() => setView('chat')}
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-primary-700 hover:bg-primary-50"
-            >
-              <SparklesIcon className="w-4 h-4" /> Open Assistant
-            </button>
-            <button
-              onClick={() => setView('notes')}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/40 px-5 py-3 text-sm font-bold text-white hover:bg-white/10"
-            >
-              <NotesIcon className="w-4 h-4" /> Open editor
-            </button>
-          </div>
         </div>
       </section>
 

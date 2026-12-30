@@ -25,10 +25,18 @@ All notable changes to this project are listed here. The format follows
   is not saved.
 - The embedding model is a setting (Settings > AI & Models). The list comes from the API
   `/models` address, like the chat models. Embedding models stay out of the chat pickers.
+- Import choice: after the backup file opens (plain or unlocked with its password), the app asks
+  "Merge with current data" or "Remove old data and set backup". Merge keeps the current data and
+  adds the backup (lists join by id, the backup item wins on the same id). Replace deletes all
+  current app data first, then sets only the backup data, and reloads the app.
 - A locked backup: the user gives the backup a name (Export stays off until then) and can add a password. The file is sealed with
   AES-256-GCM under a PBKDF2-SHA-256 key (310,000 rounds, random salt) and saved as
   `<name>.encrypted.json`. A locked file asks for its password before the import, and a wrong
-  password changes nothing. The password is not saved.
+  password changes nothing. The password is not saved. Settings > Data now has a switch
+  "Encrypt the backup file": on makes a locked file, off makes a plain JSON file. When the
+  database has a password, the switch starts on and the backup is locked with the database
+  password (checked with the server before the export). Import asks for that same database
+  password on any computer. Without a database password, the switch needs a backup password.
 - A database password (Settings > Security). The key file holds the key encrypted with a key made
   from the password (scrypt + AES-256-GCM). With a password on, the app shows an unlock screen at
   start and the server answers 423 until the password is entered. Set, change and remove it in

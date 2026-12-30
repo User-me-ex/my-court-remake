@@ -1,4 +1,4 @@
-import type { HistoryItem, Note, UserProfile, AppSettings, CharacterVoiceConfig, PageDoc, UploadedDocument, DailyActivityInput, DailyActivityStore } from '../types';
+import type { HistoryItem, Note, UserProfile, AppSettings, CharacterVoiceConfig, PageDoc, UploadedDocument, DailyActivityInput, DailyActivityStore, DailySummaryRecord, Memory } from '../types';
 import { DEFAULT_LIVE_MODEL_ID, DEFAULT_MODEL_ID, DOC_INDEX_KEY_PREFIX, EMBEDDING_MODEL_ID } from '../constants';
 import { getAllModels, getModelById } from './modelsService';
 import {
@@ -115,6 +115,33 @@ const cleanLine = (value: unknown, maxLength: number): string =>
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** How an import adds the backup data. */
+export type ImportMode = 'merge' | 'replace';
+
+/** Join two lists. An item from the backup takes the place of the same id. */
+const mergeById = <T extends { id?: unknown }>(current: T[], incoming: T[]): T[] => {
+  const byId = new Map<string, T>();
+  const loose: T[] = [];
+  [...current, ...incoming].forEach((item) => {
+    const id = item && typeof item === 'object' ? item.id : undefined;
+    if (typeof id === 'string' && id) byId.set(id, item);
+    else loose.push(item);
+  });
+  return [...byId.values(), ...loose];
+};
+
+/** Join two daily activity stores. A day from the backup wins. */
+const mergeDailyStores = (current: DailyActivityStore, incoming: DailyActivityStore): DailyActivityStore => {
+  const summaries = new Map<string, DailySummaryRecord>();
+  [...current.summaries, ...incoming.summaries].forEach((summary) => summaries.set(summary.day, summary));
+  return {
+    version: 1,
+    backfilled: current.backfilled || incoming.backfilled,
+    sessions: { ...current.sessions, ...incoming.sessions },
+    summaries: [...summaries.values()].sort((a, b) => b.generatedAt - a.generatedAt),
+  };
+};
 
 const plainSnippet = (value: unknown, maxLength = 200): string =>
   cleanLine(
@@ -520,7 +547,11 @@ export const storageService = {
     }
     return JSON.stringify(data);
   },
-  importAllData(json: string): boolean {
+  /**
+   * Import a backup. `merge` keeps current data and adds the backup on top.
+   * `replace` removes all current data first, so the app holds only the backup.
+   */
+  importAllData(json: string, mode: ImportMode = 'merge'): boolean {
     if (typeof window === 'undefined') return false;
     let parsed: unknown;
     try {
@@ -562,18 +593,68 @@ export const storageService = {
       dailyStore = normalizeDailyActivityStore(rawDaily);
     }
 
-    if (has('app_settings')) {
-      /* Settings are merged, so a file with only the prompts keeps the rest. */
-      const current = get<AppSettings>('app_settings');
-      const incoming = data.app_settings as Partial<AppSettings>;
-      set<Partial<AppSettings>>('app_settings', current ? { ...current, ...incoming } : incoming);
+    const replace = mode === 'replace';
+    if (replace) {
+      /* Remove all current data first, as "Delete all data" does. */
+      wipeDatabase();
+      ['active_histories', 'notes', 'user_profile', 'app_settings', 'ai_chat_memories', 'uploaded_documents'].forEach(
+        (key) => {
+          try {
+            window.localStorage.removeItem(key);
+          } catch {
+            /* ignore */
+          }
+        }
+      );
     }
-    if (has('notes')) replaceNoteRows(Array.isArray(data.notes) ? (data.notes as Note[]) : []);
-    if (has(DAILY_ACTIVITY_STORAGE_KEY) && dailyStore) set(DAILY_ACTIVITY_STORAGE_KEY, dailyStore);
-    Object.entries(BACKUP_SECTION_KEYS).forEach(([section, key]) => {
-      if (section === 'dailySummary' || !has(key)) return;
-      set(key, data[key]);
-    });
+
+    if (has('app_settings')) {
+      /* On merge, settings are joined, so a file with only the prompts keeps the rest. */
+      const incoming = data.app_settings as Partial<AppSettings>;
+      if (replace) set<Partial<AppSettings>>('app_settings', incoming);
+      else {
+        const current = get<AppSettings>('app_settings');
+        set<Partial<AppSettings>>('app_settings', current ? { ...current, ...incoming } : incoming);
+      }
+    }
+    if (has('notes')) {
+      const incomingNotes = Array.isArray(data.notes) ? (data.notes as Note[]) : [];
+      replaceNoteRows(replace ? incomingNotes : mergeById(getNoteRows<Note>(), incomingNotes));
+    }
+    if (has(DAILY_ACTIVITY_STORAGE_KEY) && dailyStore) {
+      const currentDaily = get<DailyActivityStore>(DAILY_ACTIVITY_STORAGE_KEY);
+      set(
+        DAILY_ACTIVITY_STORAGE_KEY,
+        replace || !currentDaily
+          ? dailyStore
+          : mergeDailyStores(normalizeDailyActivityStore(currentDaily), dailyStore)
+      );
+    }
+    if (has('user_profile')) {
+      const incoming = data.user_profile;
+      const current = get<unknown>('user_profile');
+      set('user_profile', replace || !isPlainObject(current) || !isPlainObject(incoming) ? incoming : { ...current, ...incoming });
+    }
+    if (has('active_histories')) {
+      const incoming = data.active_histories as Record<string, unknown>;
+      const current = get<Record<string, unknown>>('active_histories');
+      set('active_histories', replace || !isPlainObject(current) ? incoming : { ...current, ...incoming });
+    }
+    if (has('ai_chat_memories')) {
+      const incoming = Array.isArray(data.ai_chat_memories) ? (data.ai_chat_memories as Memory[]) : [];
+      const current = get<Memory[]>('ai_chat_memories');
+      set('ai_chat_memories', replace ? incoming : mergeById(Array.isArray(current) ? current : [], incoming));
+    }
+    if (has('page_documents')) {
+      const incoming = data.page_documents as PageDoc[];
+      const current = get<PageDoc[]>('page_documents');
+      set('page_documents', replace ? incoming : mergeById(Array.isArray(current) ? current : [], incoming));
+    }
+    if (has('uploaded_documents')) {
+      const incoming = data.uploaded_documents as UploadedDocument[];
+      const current = get<UploadedDocument[]>('uploaded_documents');
+      set('uploaded_documents', replace ? incoming : mergeById(Array.isArray(current) ? current : [], incoming));
+    }
     ['language', 'dismissedUpdateVersion'].forEach((key) => {
       if (has(key)) set(key, data[key]);
     });

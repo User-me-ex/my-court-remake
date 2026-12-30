@@ -91,8 +91,17 @@ checkbox:
 
 **Backup file name** is needed. The file is saved as that name, with `.json` on the end (`mycourt_backup_<time>` is no longer used). The Export button stays grey until the name has at least one letter or number. Characters that Windows refuses in a name, such as `/ \ : * ? " < > |`, become a space, and the name is cut at 60 characters.
 
-**Backup password** is optional. With a password, the file is locked, and the name gets
-`.encrypted.json` on the end.
+**Encrypt the backup file** is a switch. On: the file is locked and needs a password. Off: the
+file is plain JSON.
+
+- When the **database has a password**, the switch starts on, and the backup is locked with the
+  database password. The app checks that password with the server before it makes the file.
+  On another computer or database, import the file and enter that same database password.
+  The database password is not saved in the file.
+- When the **database has no password**, the switch starts off. With the switch on, the user
+  types a **backup password** for the file.
+
+With the switch on, the name gets `.encrypted.json` on the end.
 
 - The text is sealed with AES-256-GCM. The key is made from the password with PBKDF2-SHA-256,
   310,000 rounds, and a random salt per file.
@@ -101,8 +110,15 @@ checkbox:
 - The password is not saved and has no reset. Write it down with the file.
 - Other programs cannot open the file. Only this app can import it.
 
-**Import JSON backup** merges the parts it finds into the current settings. It does not wipe the
-parts it does not find. A face scan or fingerprint works only on the device that made it, so a
+**Import JSON backup** opens the file, then asks for one of two choices:
+
+- **Merge with current data** keeps the current data and adds the backup data. Settings are
+  joined, notes, chats, memories and documents join by id (a backup item wins on the same id),
+  and other parts that are not in the file stay as they are.
+- **Remove old data and set backup** deletes all current app data first (as "Delete all data"
+  does), then sets only the data in the file. This cannot be undone. The app reloads after it.
+
+A face scan or fingerprint works only on the device that made it, so a
 restored scan name does not unlock another device.
 
 When the chosen file is locked, the app asks for its password in the same card, shows the file

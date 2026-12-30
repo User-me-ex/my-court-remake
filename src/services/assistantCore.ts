@@ -1478,6 +1478,12 @@ export interface AssistantContext {
   isVoice?: boolean;
 }
 
+export const buildNotesHelperInstruction = (): string => {
+  const custom = storageService.getAppSettings().customPrompts.notesAssistant?.trim();
+  if (!custom) return '';
+  return `\n\nNotes helper instructions (follow these when you work with notes or the Editor):\n${custom}`;
+};
+
 export const buildDocumentReadingInstruction = (): string => {
   const custom = storageService.getAppSettings().customPrompts.documentsAssistant?.trim();
   if (!custom) return '';

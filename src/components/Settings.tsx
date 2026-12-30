@@ -10,6 +10,7 @@ import { exportDatabase, isDatabaseReady } from '../services/sqliteService';
 import { downloadBlob } from '../services/fileService';
 import { decryptBackup, encryptBackup, isEncryptedBackup } from '../services/backupCrypto';
 import { probeLocalModel } from '../services/localModelService';
+import { getDbLockStatus, unlockDatabase } from '../services/dbPasswordService';
 import { SETTINGS_TAB_EVENT, consumePendingSettingsTab } from '../services/appEvents';
 import { ConfirmationModal } from './ConfirmationModal';
 import { CustomSelect } from './CustomSelect';
@@ -91,11 +92,15 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [exportSections, setExportSections] = useState<BackupSectionId[]>(BACKUP_SECTION_IDS);
-  /* The optional password for the exported file, and the prompt for a locked file. */
+  /* Lock the exported file or keep it plain. The database lock sets the first choice. */
+  const [lockBackup, setLockBackup] = useState(false);
+  const [dbPasswordProtected, setDbPasswordProtected] = useState(false);
   const [backupPassword, setBackupPassword] = useState('');
+  const lockTouchedRef = useRef(false);
   const [backupName, setBackupName] = useState('');
   const [pendingName, setPendingName] = useState('');
   const [pendingBackup, setPendingBackup] = useState<string | null>(null);
+  const [pendingPlain, setPendingPlain] = useState<string | null>(null);
   const [pendingPassword, setPendingPassword] = useState('');
   const [importBusy, setImportBusy] = useState(false);
   const selectAllRef = useRef<HTMLInputElement>(null);
@@ -106,6 +111,20 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
   const [localBusy, setLocalBusy] = useState(false);
 
   useEffect(() => subscribeModels(setModelState), []);
+
+  /* When the database has a password, start with a locked backup. Check again when Data opens. */
+  useEffect(() => {
+    if (tab !== 'data') return undefined;
+    let alive = true;
+    void getDbLockStatus().then((status) => {
+      if (!alive) return;
+      setDbPasswordProtected(status.passwordProtected);
+      if (!lockTouchedRef.current) setLockBackup(status.passwordProtected);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [tab]);
 
   /* Keep the text inputs in step when the assistant changes settings. */
   useEffect(() => {
@@ -227,15 +246,33 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
       setExportMessage('Type a name for the backup file first.');
       return;
     }
+    if (lockBackup && !backupPassword.trim()) {
+      setExportMessage(
+        dbPasswordProtected
+          ? 'Type the database password for the locked backup first.'
+          : 'Type a password for the locked backup first.'
+      );
+      return;
+    }
     const json = storageService.exportAllData(exportSections);
     const parts = `${exportSections.length} of ${BACKUP_SECTIONS.length} parts`;
-    if (backupPassword.trim()) {
+    if (lockBackup) {
+      if (dbPasswordProtected) {
+        /* The backup uses the database password. Check it before the file is made. */
+        const check = await unlockDatabase(backupPassword);
+        if (!check.ok) {
+          setExportMessage('That is not the database password. The backup was not made.');
+          return;
+        }
+      }
       try {
         const sealed = await encryptBackup(json, backupPassword);
         const name = backupFileName('.encrypted.json');
         downloadBlob(new Blob([sealed], { type: 'application/json' }), name);
         setExportMessage(
-          `Backup downloaded as ${name} with ${parts}, locked with your password. Write the password down: without it this file cannot be opened.`
+          dbPasswordProtected
+            ? `Backup downloaded as ${name} with ${parts}, locked with the database password. To import it, enter that database password.`
+            : `Backup downloaded as ${name} with ${parts}, locked with your password. Write the password down: without it this file cannot be opened.`
         );
       } catch {
         setExportMessage('The backup could not be locked. Check the password and try again.');
@@ -247,27 +284,41 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
     setExportMessage(`Backup downloaded as ${name} with ${parts}. It is plain text, so keep it safe.`);
   };
 
-  const applyImport = (text: string) => {
-    const ok = storageService.importAllData(text);
-    setImportMessage(ok ? 'Backup imported. Reload to see all changes.' : 'That file is not a valid backup.');
+  const applyImport = (mode: 'merge' | 'replace') => {
+    if (!pendingPlain) return;
+    const ok = storageService.importAllData(pendingPlain, mode);
+    setPendingPlain(null);
     setPendingBackup(null);
     setPendingPassword('');
     setPendingName('');
     setTick((t) => t + 1);
+    if (!ok) {
+      setImportMessage('That file is not a valid backup.');
+      return;
+    }
+    if (mode === 'replace') {
+      setImportMessage('Old data removed. The app now holds only the backup data. The app is reloading…');
+      if (typeof window !== 'undefined') window.setTimeout(() => window.location.reload(), 1200);
+      return;
+    }
+    setImportMessage('Backup merged. Your old data is kept and the backup data is added. Reload to see all changes.');
   };
 
   const importData = async (file: File | undefined) => {
     if (!file) return;
     try {
       const text = await file.text();
+      setImportMessage(null);
+      setPendingName(file.name);
       if (isEncryptedBackup(text)) {
         setPendingBackup(text);
+        setPendingPlain(null);
         setPendingPassword('');
-        setPendingName(file.name);
         setImportMessage('This backup is locked with a password. Enter the password here.');
         return;
       }
-      applyImport(text);
+      setPendingBackup(null);
+      setPendingPlain(text);
     } catch {
       setImportMessage('Could not read that file.');
     }
@@ -278,12 +329,23 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
     setImportBusy(true);
     try {
       const plain = await decryptBackup(pendingBackup, pendingPassword);
-      applyImport(plain);
+      setPendingBackup(null);
+      setPendingPassword('');
+      setPendingPlain(plain);
+      setImportMessage('Backup opened. Choose how to import it.');
     } catch {
       setImportMessage('That password did not open the backup, or the file is damaged.');
     } finally {
       setImportBusy(false);
     }
+  };
+
+  const cancelImport = () => {
+    setPendingBackup(null);
+    setPendingPlain(null);
+    setPendingPassword('');
+    setPendingName('');
+    setImportMessage(null);
   };
 
   const updateCharacterVoice = (patch: Partial<AppSettings['characterVoices']['aiAssistant']>) => {
@@ -736,35 +798,67 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
                 The file is saved as this name, so you can find it again. Type a name to turn on Export.
               </p>
             </div>
-            <div className="mt-3">
-              <label className="block text-xs font-bold uppercase text-gray-500 dark:text-gray-400" htmlFor="backup-password">
-                Backup password (optional)
-              </label>
-              <input
-                id="backup-password"
-                type="password"
-                value={backupPassword}
-                onChange={(event) => setBackupPassword(event.target.value)}
-                placeholder="Empty makes a plain file"
-                autoComplete="new-password"
-                className="mt-1 w-full max-w-sm rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+            <div className="mt-3 flex items-start justify-between gap-4 rounded-xl bg-gray-50 px-3 py-2 dark:bg-slate-900">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">Encrypt the backup file</p>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                  {dbPasswordProtected
+                    ? 'The database has a password. On: the file is locked with the database password, so the same password opens both. Off: a plain JSON file that anyone can read.'
+                    : 'The database has no password. On: the file is locked with a backup password that you choose. Off: a plain JSON file that anyone can read.'}
+                </p>
+              </div>
+              <Toggle
+                checked={lockBackup}
+                onChange={() => {
+                  lockTouchedRef.current = true;
+                  setExportMessage(null);
+                  setLockBackup((value) => !value);
+                }}
               />
-              <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
-                With a password, the file is locked with AES-256-GCM and nobody can read it without that password.
-                Write it down: the password is not saved, and no one can reset it.
-              </p>
             </div>
+            {lockBackup && (
+              <div className="mt-3">
+                <label className="block text-xs font-bold uppercase text-gray-500 dark:text-gray-400" htmlFor="backup-password">
+                  {dbPasswordProtected ? 'Database password (needed)' : 'Backup password (needed)'}
+                </label>
+                <input
+                  id="backup-password"
+                  type="password"
+                  value={backupPassword}
+                  onChange={(event) => {
+                    setExportMessage(null);
+                    setBackupPassword(event.target.value);
+                  }}
+                  placeholder={dbPasswordProtected ? 'The password that opens the database' : 'Password for this backup file'}
+                  autoComplete="new-password"
+                  className="mt-1 w-full max-w-sm rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                />
+                <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                  {dbPasswordProtected
+                    ? 'The file is locked with AES-256-GCM under the database password. On another computer or database, import the file and enter that same database password. The database password is not saved in the file.'
+                    : 'With a password, the file is locked with AES-256-GCM and nobody can read it without that password. Write it down: the password is not saved, and no one can reset it.'}
+                </p>
+              </div>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 onClick={() => void exportData()}
-                disabled={!someSectionsChosen || !backupNameReady}
-                title={backupNameReady ? undefined : 'Type a name for the backup file first.'}
+                disabled={!someSectionsChosen || !backupNameReady || (lockBackup && !backupPassword.trim())}
+                title={
+                  !backupNameReady
+                    ? 'Type a name for the backup file first.'
+                    : lockBackup && !backupPassword.trim()
+                      ? dbPasswordProtected
+                        ? 'Type the database password for the locked backup first.'
+                        : 'Type a password for the locked backup first.'
+                      : undefined
+                }
                 className="rounded-lg border border-gray-200 dark:border-slate-700 px-4 py-2 text-sm font-semibold disabled:opacity-50"
               >
-                {backupPassword.trim() ? 'Export locked backup' : 'Export JSON backup'}
+                {lockBackup ? 'Export encrypted backup' : 'Export plain JSON backup'}
               </button>
               <button onClick={() => importRef.current?.click()} className="rounded-lg border border-gray-200 dark:border-slate-700 px-4 py-2 text-sm font-semibold">Import JSON backup</button>
-              <input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void importData(e.target.files?.[0])} />
+              <input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { void importData(e.target.files?.[0]); e.target.value = ''; }} />
             </div>
             {exportMessage && <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">{exportMessage}</p>}
             {importMessage && <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">{importMessage}</p>}
@@ -793,12 +887,41 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setPendingBackup(null);
-                      setPendingPassword('');
-                      setPendingName('');
-                      setImportMessage(null);
-                    }}
+                    onClick={cancelImport}
+                    className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold dark:border-slate-700"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+            {pendingPlain && (
+              <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-900/20">
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">
+                  {pendingName ? `How to import ${pendingName}?` : 'How to import this backup?'}
+                </p>
+                <p className="mt-1 text-[11px] text-gray-600 dark:text-gray-300">
+                  Merge keeps your current data and adds the backup data. Replace deletes all current data first,
+                  then sets the backup data. Replace cannot be undone.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => applyImport('merge')}
+                    className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-bold text-white"
+                  >
+                    Merge with current data
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyImport('replace')}
+                    className="rounded-lg border border-amber-300 px-4 py-2 text-sm font-semibold text-amber-700 dark:border-amber-800 dark:text-amber-300"
+                  >
+                    Remove old data and set backup
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelImport}
                     className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold dark:border-slate-700"
                   >
                     Cancel
