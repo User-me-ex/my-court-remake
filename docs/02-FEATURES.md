@@ -49,6 +49,22 @@ documents, Chats today), and two buttons that open Chat and the Editor.
   comes from the API `/models` address and includes the embedding models.
 - Page documents appear here too, and can be opened in the Editor.
 
+#### Cases (planned)
+
+This feature is planned. It is not built yet.
+
+A case is a group that holds its own separate documents, so documents from two cases stay apart.
+
+- Each case has a name, a short note and its own documents: uploaded files and page documents.
+- The Documents screen shows the cases. When the user picks a case, it shows only the documents of
+  that case.
+- On upload or on save, the user picks the case for the document. The user can move a document to
+  another case or take it out of a case.
+- The assistant can list the cases, read a case note, list the documents in a case and read them.
+  When the user names a case in Chat, the assistant uses the documents of that case. A document
+  that the assistant saves goes into the case that the user names.
+- A backup holds the cases and the case of each document.
+
 ### Daily Summary
 
 - A list of days with the activity that was recorded: chats, live voice, notes, page documents

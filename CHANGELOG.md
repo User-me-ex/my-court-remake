@@ -6,6 +6,12 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Planned
+
+- Cases for documents: each case keeps its own separate documents (uploaded files and page
+  documents). The user saves a document to a case, and the assistant can list the cases and use
+  only the documents in the case that the user names. Not built yet. See `docs/02-FEATURES.md`.
+
 ### Added
 
 - A local model option in Settings > AI & Models: the user sets the address of an OpenAI-format
