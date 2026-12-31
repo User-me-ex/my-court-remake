@@ -149,6 +149,13 @@ browser. That user needs no Node.js, no npm and no build steps.
 
 Settings > Data makes a backup and restores one. Each backup part has its own checkbox.
 
+- Type a name for the file to turn on **Export**.
+- Turn on **Encrypt the backup file** to lock the backup. With a database password, the backup uses
+  that same password. Without one, you type a backup password.
+- On import, pick **Merge with current data** or **Remove old data and set backup**. Merge keeps
+  your current data and adds the backup. Remove deletes the current data first, sets only the
+  backup and reloads the app.
+
 ## Commands
 
 | Command | Job |
