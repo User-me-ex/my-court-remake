@@ -19,6 +19,13 @@ documents, Chats today), and two buttons that open Chat and the Editor.
 
 ### Chat
 
+- **Argue like a lawyer** switch. When it is on, the assistant argues for one side only: the
+  side you name. If you do not say which side, it asks one short question first. Then it reads the
+  uploaded documents, pictures, attachments and witness statements. It gives the facts with a
+  source for each point, arguments for the named side, the other side's likely arguments and
+  answers to them, contradictions, gaps, questions for each witness and next steps. It must not
+  invent facts, cases, laws or quotes. It never writes a witness statement. The answer ends with
+  "This is not legal advice. Check every source, quotation and law before you use it."
 - Streaming answers from the AI assistant.
 - Attachments and web reading.
 - History of past conversations: open, rename, delete.
@@ -41,6 +48,10 @@ documents, Chats today), and two buttons that open Chat and the Editor.
 ### Documents
 
 - Upload files: PDF, images and text. The app reads the text so the AI can use it.
+- Witness statements: save each witness with a name, a side (My side, Other side or Not sure)
+  and the statement text. Edit or delete a statement. Write the statement in the witness's own
+  words. The assistant can read the statements and use them in questions and arguments. It never
+  writes or changes a witness statement.
 - Search the list, open a document, download it again, or delete it.
 - A long document (about 100 pages or more) or a task across many documents: the AI builds a
   search index (embeddings) and finds the best parts with `searchDocuments`, instead of reading
@@ -79,10 +90,10 @@ Six tabs:
 | Tab | What it holds |
 | --- | --- |
 | Appearance | Theme (System, Light, Dark, Midnight, Ocean, Forest, Sunset, Rose, Sepia) and the interface language. |
-| AI & Models | Gemini API keys (named, ranked; the first key is used first), the default model, the daily summary model, the live voice model, the model list refresh, the local model (address, model name, optional key, Test), memory, and temporary chat by default. |
+| AI & Models | Gemini API keys (named, ranked; the first key is used first; kept by the local server and shown only as a masked tail), the default model, the daily summary model, the live voice model, the model list refresh, the local model (address, model name, optional key, Test), memory, and temporary chat by default. |
 | Voice | Volume for Master, AI assistant and Interface and tools; text to speech on or off; the voice engine (Gemini or browser voice) and the voice; speech rate and pitch; the speech recognition language; voice commands; continuous listening. |
 | Security | Fingerprint and face scan names (WebAuthn), a lock for each screen, and the database password. With a database password the app asks for it before it opens the data. |
-| Data | Database engine and size, saved memory count, export a backup (12 parts, one checkbox each, a needed file name and an optional password that locks the file), import a backup (a locked file asks for its password first), clear conversation history, delete all data. |
+| Data | Database engine and size, saved memory count, export a backup (12 parts, one checkbox each, a needed file name and an optional password that locks the file; a backup holds no API keys), import a backup (a locked file asks for its password first), clear conversation history, delete all data. |
 | About | App name, version, what the app does, and the AI disclaimer. |
 
 The assistant can open a Settings tab for you, and can change settings when you ask it to.
@@ -100,6 +111,8 @@ It can call tools. The tools are in `ASSISTANT_TOOLS` in
 - **Page documents**: list, read, create, change pages, add, change or delete an object, duplicate
   or delete a document.
 - **Documents and attachments**: list and read uploads and attachments.
+- **Witness statements**: list, read, save and delete witness statements. The assistant can save
+  only the exact words the user gives. It must never write or change a statement.
 - **Memory**: save a fact, forget a fact.
 - **Web**: search the web and read a page. The server does the reading; no third-party service is used.
 - **Voice and models**: start or stop live voice, test a voice, list models.

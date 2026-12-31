@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { EditorFileRef, PageDoc, UploadedDocument } from '../types';
+import type { EditorFileRef, PageDoc, UploadedDocument, WitnessStatement } from '../types';
 import { storageService } from '../services/localStorageService';
 import { createBlankPageDoc, pageSizeLabel } from '../services/pageDocSizes';
 import {
@@ -151,6 +151,13 @@ export const Documents: React.FC<DocumentsProps> = ({ onOpenInEditor }) => {
   const [pageDocs, setPageDocs] = useState<PageDoc[]>([]);
   const [uploadedDocs, setUploadedDocs] = useState<UploadedDocument[]>([]);
   const [attachments, setAttachments] = useState<AttachmentEntry[]>([]);
+  const [witnesses, setWitnesses] = useState<WitnessStatement[]>([]);
+  const [witnessFormOpen, setWitnessFormOpen] = useState(false);
+  const [witnessId, setWitnessId] = useState<string | null>(null);
+  const [witnessName, setWitnessName] = useState('');
+  const [witnessSide, setWitnessSide] = useState<WitnessStatement['side']>('my side');
+  const [witnessText, setWitnessText] = useState('');
+  const [witnessError, setWitnessError] = useState('');
   const [search, setSearch] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
@@ -162,6 +169,7 @@ export const Documents: React.FC<DocumentsProps> = ({ onOpenInEditor }) => {
   const reloadAll = () => {
     setPageDocs(storageService.getAllPageDocuments());
     setUploadedDocs(storageService.getUploadedDocuments());
+    setWitnesses(storageService.getWitnessStatements());
     setAttachments(
       getEvidenceEntries().map((entry) => ({
         id: entry.id,
@@ -197,6 +205,15 @@ export const Documents: React.FC<DocumentsProps> = ({ onOpenInEditor }) => {
   const filteredAttachments = useMemo(
     () => attachments.filter((a) => (term ? a.name.toLowerCase().includes(term) || a.source.toLowerCase().includes(term) : true)),
     [attachments, term]
+  );
+  const filteredWitnesses = useMemo(
+    () =>
+      witnesses.filter((item) =>
+        term
+          ? item.name.toLowerCase().includes(term) || item.statement.toLowerCase().includes(term)
+          : true
+      ),
+    [witnesses, term]
   );
   const filteredUploadedDocs = useMemo(
     () =>
@@ -282,6 +299,44 @@ export const Documents: React.FC<DocumentsProps> = ({ onOpenInEditor }) => {
     setPageDocs(storageService.getAllPageDocuments());
   };
 
+  const openWitnessForm = (item?: WitnessStatement) => {
+    setWitnessError('');
+    setWitnessId(item?.id || null);
+    setWitnessName(item?.name || '');
+    setWitnessSide(item?.side || 'my side');
+    setWitnessText(item?.statement || '');
+    setWitnessFormOpen(true);
+  };
+
+  const closeWitnessForm = () => {
+    setWitnessFormOpen(false);
+    setWitnessError('');
+  };
+
+  const saveWitnessForm = () => {
+    const name = witnessName.trim();
+    const statement = witnessText.trim();
+    if (!name || !statement) {
+      setWitnessError('Type the witness name and the statement in the witness\'s own words.');
+      return;
+    }
+    storageService.saveWitnessStatement({
+      id: witnessId || `witness_${Date.now()}`,
+      name,
+      side: witnessSide,
+      statement,
+      updatedAt: Date.now(),
+    });
+    setWitnesses(storageService.getWitnessStatements());
+    setWitnessFormOpen(false);
+    setWitnessError('');
+  };
+
+  const deleteWitness = (id: string) => {
+    storageService.deleteWitnessStatement(id);
+    setWitnesses(storageService.getWitnessStatements());
+  };
+
   return (
     <div className="p-4 lg:p-8 max-w-5xl mx-auto space-y-6">
       <div className="relative">
@@ -289,7 +344,7 @@ export const Documents: React.FC<DocumentsProps> = ({ onOpenInEditor }) => {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search documents, uploads and attachments"
+          placeholder="Search documents, uploads, witnesses and attachments"
           className="w-full rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
         />
       </div>
@@ -413,6 +468,102 @@ export const Documents: React.FC<DocumentsProps> = ({ onOpenInEditor }) => {
                   disabled={downloadingKey === `page:${doc.id}`}
                 />
                 <button onClick={() => deleteDocument(doc.id)} className="p-1.5 text-gray-400 hover:text-red-500" aria-label="Delete document">
+                  <TrashIcon className="w-4 h-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded-3xl bg-white dark:bg-slate-850 border border-gray-200 dark:border-slate-800 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2 px-5 py-4 border-b border-gray-200 dark:border-slate-800">
+          <EditIcon className="w-5 h-5 text-primary-600" />
+          <h2 className="font-display font-bold">Witness statements</h2>
+          <span className="ml-auto text-xs text-gray-400">{filteredWitnesses.length}</span>
+          <button
+            onClick={() => openWitnessForm()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-primary-700"
+          >
+            <PlusIcon className="w-4 h-4" /> Add witness
+          </button>
+        </div>
+        <p className="px-5 pt-4 text-xs text-gray-500 dark:text-gray-400">
+          Save each statement in the witness&apos;s own words. The assistant can read these statements, compare them with your documents and pictures, and ask questions for each witness. It never writes or changes a witness statement.
+        </p>
+        {witnessFormOpen && (
+          <div className="mx-5 mt-3 space-y-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 p-3">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                value={witnessName}
+                onChange={(e) => setWitnessName(e.target.value)}
+                placeholder="Witness name"
+                aria-label="Witness name"
+                className="flex-1 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+              <select
+                value={witnessSide}
+                onChange={(e) => setWitnessSide(e.target.value as WitnessStatement['side'])}
+                aria-label="Witness side"
+                className="rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="my side">My side</option>
+                <option value="other side">Other side</option>
+                <option value="not sure">Not sure</option>
+              </select>
+            </div>
+            <textarea
+              value={witnessText}
+              onChange={(e) => setWitnessText(e.target.value)}
+              placeholder="The witness statement, in the witness's own words"
+              aria-label="Witness statement"
+              rows={4}
+              className="w-full rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+            />
+            {witnessError && <p className="text-xs font-medium text-red-600 dark:text-red-400">{witnessError}</p>}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={saveWitnessForm}
+                className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-primary-700"
+              >
+                {witnessId ? 'Save changes' : 'Save statement'}
+              </button>
+              <button
+                onClick={closeWitnessForm}
+                className="rounded-lg border border-gray-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+        {filteredWitnesses.length === 0 ? (
+          <p className="p-5 text-sm text-gray-500 dark:text-gray-400">
+            No witness statements yet. Click Add witness to save one for the assistant to read.
+          </p>
+        ) : (
+          <ul className="mt-4 divide-y divide-gray-100 dark:divide-slate-800">
+            {filteredWitnesses.map((item) => (
+              <li key={item.id} className="flex items-start gap-3 px-5 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                    {item.name}
+                    <span className="rounded-full bg-gray-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:text-gray-400">
+                      {item.side === 'my side' ? 'My side' : item.side === 'other side' ? 'Other side' : 'Not sure'}
+                    </span>
+                  </p>
+                  <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-xs text-gray-500 dark:text-gray-400">{item.statement}</p>
+                  <p className="mt-1 text-[11px] text-gray-400">
+                    {item.statement.length.toLocaleString()} characters · saved {new Date(item.updatedAt).toLocaleDateString()}
+                  </p>
+                </div>
+                <button
+                  onClick={() => openWitnessForm(item)}
+                  className="rounded-lg border border-gray-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold"
+                >
+                  Edit
+                </button>
+                <button onClick={() => deleteWitness(item.id)} className="p-1.5 text-gray-400 hover:text-red-500" aria-label={`Delete ${item.name}`}>
                   <TrashIcon className="w-4 h-4" />
                 </button>
               </li>

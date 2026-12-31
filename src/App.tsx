@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AppSettings, AppView, EditorFileRef, UserProfile } from './types';
 import { isStorageFallback, storageService } from './services/localStorageService';
-import { setApiKey, setApiKeyList } from './config';
+import { refreshApiKeys, saveApiKeys } from './config';
 import { useI18n } from './i18n';
 import { Sidebar } from './components/Sidebar';
 import { LanguageSelector } from './components/LanguageSelector';
@@ -79,11 +79,43 @@ const App: React.FC = () => {
     typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   );
 
-  /* Keep the Gemini client in sync with the ranked list of named keys. */
+  /* Load the key names from the local server. Old keys saved in the database move there once. */
   useEffect(() => {
-    if (settings.apiKeys?.length) setApiKeyList(settings.apiKeys);
-    else if (settings.geminiApiKey) setApiKeyList([{ id: 'key-1', name: 'Main key', key: settings.geminiApiKey }]);
-  }, [settings.apiKeys, settings.geminiApiKey]);
+    let alive = true;
+    void (async () => {
+      const current = await refreshApiKeys();
+      if (!alive) return;
+      const legacyRaw = settings.apiKeys?.length
+        ? settings.apiKeys
+        : settings.geminiApiKey
+          ? [{ id: 'key-1', name: 'Main key', key: settings.geminiApiKey }]
+          : [];
+      const legacy = legacyRaw.filter(
+        (entry): entry is { id: string; name: string; key: string } =>
+          Boolean(entry && typeof entry.key === 'string' && entry.key.trim())
+      );
+      if (legacy.length === 0) return;
+      const ids = new Set(current.map((entry) => entry.id));
+      const rows = [
+        ...current.map((entry) => ({ id: entry.id, name: entry.name })),
+        ...legacy.map((entry, index) => {
+          let id = entry.id || `key-${index + 1}`;
+          while (ids.has(id)) id = `legacy-${id}`;
+          ids.add(id);
+          return { id, name: entry.name || `API ${index + 1}`, key: entry.key.trim() };
+        }),
+      ];
+      const result = await saveApiKeys(rows);
+      if (!result.ok || !alive) return;
+      /* Never keep a key in the database or in the page settings again. */
+      const cleaned: AppSettings = { ...settings, apiKeys: [], geminiApiKey: '' };
+      setSettings(cleaned);
+      storageService.saveAppSettings(cleaned);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   /* Check /version.json for a newer build and show the update notice once. */
   useEffect(() => {
@@ -122,11 +154,10 @@ const App: React.FC = () => {
   }, [settings.theme, systemTheme]);
 
   const saveSettings = useCallback((next: AppSettings) => {
-    setSettings(next);
-    storageService.saveAppSettings(next);
-    if (next.apiKeys?.length) setApiKeyList(next.apiKeys);
-    else if (next.geminiApiKey) setApiKeyList([{ id: 'key-1', name: 'Main key', key: next.geminiApiKey }]);
-    else setApiKey('');
+    /* The keys live on the local server, not in the settings or the database. */
+    const safe: AppSettings = { ...next, apiKeys: [], geminiApiKey: '' };
+    setSettings(safe);
+    storageService.saveAppSettings(safe);
   }, []);
 
   const handleSetLanguage = useCallback(

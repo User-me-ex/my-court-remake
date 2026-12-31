@@ -51,9 +51,12 @@ and test every change. The app is a helper, not a lawyer: it can be wrong.
 - **Home**: a short start page.
 - **Profile**: your name, photo and details.
 - **Chat**: an AI assistant. It can search the web, read links, write notes and documents, and read
-  your uploaded files.
+  your uploaded files. A switch, **Argue like a lawyer**, makes it read your documents, pictures
+  and witness statements and then argue the side you name from the evidence. It asks which side
+  when you do not say. It is not legal advice.
 - **Editor**: a notes list and a page editor with an AI helper.
-- **Documents**: PDF, image and text files that the assistant can read.
+- **Documents**: PDF, image and text files that the assistant can read, and witness statements that
+  the assistant can read and use in arguments.
 - **Daily Summary**: today's activity and a saved summary.
 - **Settings**: appearance, models, voice, security, data backup and About.
 
@@ -76,10 +79,12 @@ npm run dev
 Open the address that the server prints. It uses port 3000. If that port is busy, it uses the next
 free port and says so in the log.
 
-Add your API key in **Settings > Models**. You can also put it in a `.env` file before the build:
+Add your API key in **Settings > AI & Models**. The key stays on the local server, in
+`data/.gemini-keys`, and the browser never receives it. You can also give it in the server
+environment before you start the app:
 
 ```
-VITE_GEMINI_API_KEY=your-key-here
+GEMINI_API_KEY=your-key-here
 ```
 
 For a production build:
@@ -132,13 +137,15 @@ browser. That user needs no Node.js, no npm and no build steps.
 - Keep the black window open while you use the app. Close it to stop the app.
 - Windows shows "Windows protected your PC" for an unsigned exe. Press **More info**, then
   **Run anyway**. A signing certificate removes that warning but costs money.
-- The exe still needs a Gemini API key in **Settings > Models**.
+- The exe still needs a Gemini API key in **Settings > AI & Models**.
 - Make a new exe after a code change. There is no self-update.
 - The build runs on Windows. A Mac or Linux app needs its own build on that system.
 
 ## Your data
 
 - The database is `data/my-court.db`. It is encrypted with AES-256-GCM.
+- Gemini API keys stay on the local server in `data/.gemini-keys`, not in the browser and not in a
+  backup file.
 - The key is `data/.my-court.key`, or the `MYCOURT_DB_KEY` environment variable (64 hex characters,
   or base64). Keep the key. Without it the database cannot be opened.
 - You can put a password on the database in **Settings > Security > Database password**. The app

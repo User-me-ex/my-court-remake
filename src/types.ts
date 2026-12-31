@@ -167,6 +167,17 @@ export interface Memory {
 
 export type MemoryCategory = 'assistant' | 'notes';
 
+/** A witness statement in the user's own words. The AI reads it and must never write or change it. */
+export interface WitnessStatement {
+  id: string;
+  name: string;
+  /** Whose side the witness is on: "My side", "Other side" or "Not sure". */
+  side: 'my side' | 'other side' | 'not sure';
+  /** The witness's statement, exactly as the user gave it. */
+  statement: string;
+  updatedAt: number;
+}
+
 export interface BiometricProfile {
   id: string;
   name: string;

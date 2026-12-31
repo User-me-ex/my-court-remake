@@ -9,7 +9,7 @@ The rules for reporting a problem are in [SECURITY.md](../SECURITY.md).
 | --- | --- | --- |
 | Notes, chat history, memories, profile | `data/my-court.db` | Private text about the user |
 | Documents and page images | The same database | Private files |
-| Gemini API keys | The same database, or `VITE_GEMINI_API_KEY` at build time | Money and account access |
+| Gemini API keys | `data/.gemini-keys` on the local server, or `GEMINI_API_KEY` in the server environment | Money and account access |
 | Database key | `data/.my-court.key` or `MYCOURT_DB_KEY` | Opens all of the above |
 
 ## Who could attack it
@@ -34,6 +34,8 @@ The rules for reporting a problem are in [SECURITY.md](../SECURITY.md).
 | Reading a link that points inside your network | Public pages only: private and loopback hosts are refused on every redirect hop | `server/web.mjs`, `isPrivateHost` |
 | A very slow or very large page | Time limit, redirect limit and a size cap | `server/web.mjs`, `download` |
 | A huge database upload | 128 MB limit | `server/index.mjs`, `MAX_DB_BYTES` |
+| The Gemini key seen in the browser | The browser never receives the key. Every Gemini request and the live voice link go through the local server, which adds the real key. The Settings field shows only a masked tail | `server/geminiProxy.mjs`, `src/config.ts`, `server/index.mjs` |
+| A Gemini key stolen from a backup file | A backup file holds no API keys | `src/services/localStorageService.ts` |
 | A secret in git | `data/`, `.env` and keys are in `.gitignore`. Secret scanning and push protection are GitHub settings, and the owner turns them on; see `docs/04-DEVELOPMENT.md` | `.gitignore`, GitHub settings |
 | A bad dependency | Dependabot, `npm audit`, dependency review and CodeQL in CI | `.github/workflows/` |
 
@@ -41,8 +43,8 @@ The rules for reporting a problem are in [SECURITY.md](../SECURITY.md).
 
 - **The browser is not trusted.** It gets only what it asks for, and it holds no app data.
 - **The local server is trusted** but it listens on `127.0.0.1` only.
-- **The Gemini API is outside the app.** The text you send it leaves your computer. Keys are sent
-  to Google, never to another server.
+- **The Gemini API is outside the app.** The text you send it leaves your computer. The local
+  server sends the key to Google, never to another server. The browser page never holds the key.
 - **A local model server is chosen by the user.** The app sends the same text to it, and that text
   stays on the computer. A wrong address is refused by the page's security policy unless it names
   a loopback host.
@@ -51,8 +53,8 @@ The rules for reporting a problem are in [SECURITY.md](../SECURITY.md).
 
 ## Known limits
 
-- There is no size limit on an API request body. Only the database upload has one. The server is
-  local and checks `Host`, so the risk is small; a limit is still a good idea.
+- The Gemini proxy takes request bodies up to 64 MB, and the database upload has a 128 MB limit.
+  Other request bodies have no limit. The server is local and checks `Host`, so the risk is small.
 - The database key file sits next to the database. A program that can read one file can read both.
 - A backup file is a copy of the database. Keep it as safe as the database.
 - A user who sets `HOST` shares the app, and the screen locks become the only protection.

@@ -1,4 +1,4 @@
-import type { HistoryItem, Note, UserProfile, AppSettings, CharacterVoiceConfig, PageDoc, UploadedDocument, DailyActivityInput, DailyActivityStore, DailySummaryRecord, Memory } from '../types';
+import type { HistoryItem, Note, UserProfile, AppSettings, CharacterVoiceConfig, PageDoc, UploadedDocument, DailyActivityInput, DailyActivityStore, DailySummaryRecord, Memory, WitnessStatement } from '../types';
 import { DEFAULT_LIVE_MODEL_ID, DEFAULT_MODEL_ID, DOC_INDEX_KEY_PREFIX, EMBEDDING_MODEL_ID } from '../constants';
 import { getAllModels, getModelById } from './modelsService';
 import {
@@ -60,7 +60,6 @@ export type BackupSectionId =
   | 'settings'
   | 'security'
   | 'language'
-  | 'apiKeys'
   | 'prompts'
   | 'profile'
   | 'chats'
@@ -68,13 +67,13 @@ export type BackupSectionId =
   | 'notes'
   | 'dailySummary'
   | 'pageDocuments'
-  | 'uploadedDocuments';
+  | 'uploadedDocuments'
+  | 'witnesses';
 
 export const BACKUP_SECTION_IDS: BackupSectionId[] = [
   'settings',
   'security',
   'language',
-  'apiKeys',
   'prompts',
   'profile',
   'chats',
@@ -83,10 +82,11 @@ export const BACKUP_SECTION_IDS: BackupSectionId[] = [
   'dailySummary',
   'pageDocuments',
   'uploadedDocuments',
+  'witnesses',
 ];
 
 const BACKUP_SECTION_KEYS: Record<
-  Exclude<BackupSectionId, 'settings' | 'security' | 'language' | 'apiKeys' | 'prompts' | 'notes'>,
+  Exclude<BackupSectionId, 'settings' | 'security' | 'language' | 'prompts' | 'notes'>,
   string
 > = {
   profile: 'user_profile',
@@ -95,6 +95,7 @@ const BACKUP_SECTION_KEYS: Record<
   dailySummary: DAILY_ACTIVITY_STORAGE_KEY,
   pageDocuments: 'page_documents',
   uploadedDocuments: 'uploaded_documents',
+  witnesses: 'case_witnesses',
 };
 
 const createDefaultVoiceConfig = (voiceName: string): CharacterVoiceConfig => ({
@@ -395,6 +396,27 @@ export const storageService = {
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('mycourt-data-changed'));
   },
 
+  getWitnessStatements(): WitnessStatement[] {
+    const list = get<WitnessStatement[]>('case_witnesses') || [];
+    return [...list].sort((a, b) => b.updatedAt - a.updatedAt);
+  },
+  getWitnessStatement(id: string): WitnessStatement | null {
+    return (get<WitnessStatement[]>('case_witnesses') || []).find((item) => item.id === id) || null;
+  },
+  saveWitnessStatement(statement: WitnessStatement): void {
+    const list = get<WitnessStatement[]>('case_witnesses') || [];
+    const index = list.findIndex((item) => item.id === statement.id);
+    if (index >= 0) list[index] = statement;
+    else list.push(statement);
+    set('case_witnesses', list);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('mycourt-data-changed'));
+  },
+  deleteWitnessStatement(id: string): void {
+    const list = get<WitnessStatement[]>('case_witnesses') || [];
+    set('case_witnesses', list.filter((item) => item.id !== id));
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('mycourt-data-changed'));
+  },
+
   backfillDailyActivity(): void {
     if (dailyActivityService.isBackfilled()) return;
     const activities: DailyActivityInput[] = [];
@@ -469,9 +491,8 @@ export const storageService = {
       merged.modelPreferences[role] = { ...pref, text: keepModel(pref?.text, 'text'), live: keepModel(pref?.live, 'live') };
     });
     merged.customPrompts = { ...DEFAULT_APP_SETTINGS.customPrompts, ...saved.customPrompts };
-    const envKey = (import.meta.env.VITE_GEMINI_API_KEY as string) || '';
-    merged.geminiApiKey = saved.geminiApiKey || envKey || '';
-    /* Named API keys. An older install keeps its single key as the first named key. */
+    /* Old keys may still sit in the database until the app moves them to the local server. */
+    merged.geminiApiKey = saved.geminiApiKey || '';
     const savedKeys = Array.isArray(saved.apiKeys) ? saved.apiKeys : [];
     merged.apiKeys = savedKeys.filter((entry) => entry && typeof entry.key === 'string');
     if (merged.apiKeys.length === 0 && merged.geminiApiKey) {
@@ -496,8 +517,8 @@ export const storageService = {
     const savedSettings = get<AppSettings>('app_settings');
     if (savedSettings) {
       const {
-        geminiApiKey,
-        apiKeys,
+        geminiApiKey: _geminiApiKey,
+        apiKeys: _apiKeys,
         customPrompts,
         isLockEnabled,
         useGlobalPassword,
@@ -522,10 +543,7 @@ export const storageService = {
           fingerprintProfiles,
         });
       }
-      if (chosen.has('apiKeys')) {
-        picked.geminiApiKey = geminiApiKey;
-        picked.apiKeys = apiKeys;
-      }
+      /* API keys live on the local server and never go into a backup file. */
       if (chosen.has('prompts')) picked.customPrompts = customPrompts;
       if (Object.keys(picked).length > 0) data.app_settings = picked;
     }
@@ -569,6 +587,7 @@ export const storageService = {
       'ai_chat_memories',
       'page_documents',
       'uploaded_documents',
+      'case_witnesses',
       DAILY_ACTIVITY_STORAGE_KEY,
       'language',
       'dismissedUpdateVersion',
@@ -579,6 +598,7 @@ export const storageService = {
     if (has('notes') && !Array.isArray(data.notes)) return false;
     if (has('page_documents') && !Array.isArray(data.page_documents)) return false;
     if (has('uploaded_documents') && !Array.isArray(data.uploaded_documents)) return false;
+    if (has('case_witnesses') && !Array.isArray(data.case_witnesses)) return false;
     if (has('active_histories') && !isPlainObject(data.active_histories)) return false;
     if (has('app_settings') && !isPlainObject(data.app_settings)) return false;
     if (has('user_profile') && data.user_profile !== null && !isPlainObject(data.user_profile)) return false;
@@ -610,11 +630,14 @@ export const storageService = {
 
     if (has('app_settings')) {
       /* On merge, settings are joined, so a file with only the prompts keeps the rest. */
-      const incoming = data.app_settings as Partial<AppSettings>;
-      if (replace) set<Partial<AppSettings>>('app_settings', incoming);
+      const incomingRaw = data.app_settings as Partial<AppSettings>;
+      const { geminiApiKey: _incomingKey, apiKeys: _incomingKeys, ...incoming } = incomingRaw;
+      if (replace) set<Partial<AppSettings>>('app_settings', { ...incoming, geminiApiKey: '', apiKeys: [] });
       else {
         const current = get<AppSettings>('app_settings');
-        set<Partial<AppSettings>>('app_settings', current ? { ...current, ...incoming } : incoming);
+        const mergedSettings = current ? { ...current, ...incoming } : incoming;
+        /* An old backup may hold keys. They are dropped; keys stay on the local server. */
+        set<Partial<AppSettings>>('app_settings', { ...mergedSettings, geminiApiKey: '', apiKeys: [] });
       }
     }
     if (has('notes')) {
@@ -654,6 +677,11 @@ export const storageService = {
       const incoming = data.uploaded_documents as UploadedDocument[];
       const current = get<UploadedDocument[]>('uploaded_documents');
       set('uploaded_documents', replace ? incoming : mergeById(Array.isArray(current) ? current : [], incoming));
+    }
+    if (has('case_witnesses')) {
+      const incoming = data.case_witnesses as WitnessStatement[];
+      const current = get<WitnessStatement[]>('case_witnesses');
+      set('case_witnesses', replace ? incoming : mergeById(Array.isArray(current) ? current : [], incoming));
     }
     ['language', 'dismissedUpdateVersion'].forEach((key) => {
       if (has(key)) set(key, data[key]);

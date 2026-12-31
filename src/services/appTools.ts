@@ -4,6 +4,7 @@ import { storageService } from './localStorageService';
 import { getModelById, getModelState, getModelsFor } from './modelsService';
 import { dailyActivityService } from './dailyActivityService';
 import { localDayKey } from './dailyActivityCore';
+import { getApiKeyList } from '../config';
 
 export const APP_THEMES: AppSettings['theme'][] = ['system', 'light', 'dark', 'midnight', 'ocean', 'forest', 'sunset', 'rose', 'sepia'];
 export const SETTINGS_TABS = ['appearance', 'ai', 'voice', 'security', 'data', 'about'] as const;
@@ -220,17 +221,7 @@ export const buildSettingsUpdate = (args: Record<string, unknown>): SettingsUpda
     changes.push(`autosave delay → ${ms} ms`);
   }
 
-  if (has(args, 'geminiApiKey') && typeof args.geminiApiKey === 'string') {
-    const key = args.geminiApiKey.trim();
-    next.geminiApiKey = key;
-    /* Keep the ranked key list in step: the single key is the first named key. */
-    if (next.apiKeys?.length) {
-      next.apiKeys = next.apiKeys.map((entry, index) => (index === 0 ? { ...entry, key } : entry));
-    } else if (key) {
-      next.apiKeys = [{ id: 'key-1', name: 'Main key', key }];
-    }
-    changes.push(key ? `Gemini API key → updated (${maskApiKey(key)})` : 'Gemini API key → removed');
-  }
+  /* The Gemini API key is handled by the local server, not saved in the settings or the database. */
 
   const setModelForRole = (
     role: keyof AppSettings['modelPreferences'],
@@ -343,7 +334,7 @@ export const describeSettings = (): string => {
     `- Theme: ${settings.theme} (options: ${APP_THEMES.join(', ')}).`,
     `- Language: ${currentLang.name} (${currentLang.code}) (options: ${LANGUAGES.map((item) => `${item.code} (${item.name})`).join(', ')}).`,
     `- Notes editor: autosave ${onOff(settings.isAutosaveNotesEnabled)} (delay ${settings.autosaveNotesDelayMs} ms); Shift+Enter sends in chat: ${onOff(settings.enterToNewLine)}.`,
-    `- API keys (fallback order): ${settings.apiKeys?.length ? settings.apiKeys.map((entry, index) => `${index + 1}. ${entry.name} (${maskApiKey(entry.key)})`).join('; ') : maskApiKey(settings.geminiApiKey)}. If a key fails, the app switches to the next key.`,
+    `- API keys (fallback order, kept by the local server): ${getApiKeyList().length ? getApiKeyList().map((entry, index) => `${index + 1}. ${entry.name} (${entry.masked})${entry.active ? ' [active]' : ''}`).join('; ') : 'no key saved'}. If a key fails, the local server switches to the next key.`,
     `- AI models: default model ${modelLabel(prefs.global.text)} for chat, Editor notes and documents; daily summary ${modelLabel(prefs.summary.text)}; live voice ${modelLabel(prefs.liveVoice.live)}. Live AI uses live models only. Use listModels to see all models.`,
     `- Memory: ${onOff(settings.isMemoryEnabled)}; temporary chat by default: ${onOff(settings.isTemporaryChat)}.`,
     `- Assistant prompt: ${settings.customPrompts.aiAssistant?.trim() ? clip(String(settings.customPrompts.aiAssistant), 240) : '(built-in default)'}.`,

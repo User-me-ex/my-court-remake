@@ -14,6 +14,24 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- "Argue like a lawyer" switch in Chat. When it is on, the assistant reads the uploaded documents,
+  pictures, attachments and witness statements first, then argues for one side only: the side the
+  user names. If no side is named, it asks one short question first. It gives the facts with a
+  source for each point, arguments for the named side, the other side's likely arguments and
+  answers, contradictions, gaps, questions for each witness and next steps. It must not invent
+  facts, cases, laws or quotes, it never writes a witness statement, and the answer ends with a
+  not-legal-advice line. The rule set is `buildLegalArgumentInstruction` in
+  `src/services/legalArgumentCore.ts`, with tests in `tests/legalArgument.test.mjs`.
+- Witness statements in the Documents screen: a name, a side (My side, Other side or Not sure) and
+  the statement text, with edit and delete. The assistant tools `listWitnesses`, `readWitness`,
+  `saveWitness` and `deleteWitness` read and save them. `saveWitness` stores only the exact words
+  the user gives. Statements live in the database under `case_witnesses`, and a backup holds them
+  as a new part, "Witness statements" (12 parts now; the API keys part is gone).
+- Gemini API keys stay on the local server in `data/.gemini-keys` (or `GEMINI_API_KEY` in the
+  server environment). The browser never receives a key: every Gemini request and the live voice
+  WebSocket go through `/api/gemini/...`, and the server adds the real key. The Settings field
+  shows only a masked tail; an old key in the database moves to the server on first start. A
+  backup file no longer holds API keys, and `VITE_GEMINI_API_KEY` is gone.
 - A local model option in Settings > AI & Models: the user sets the address of an OpenAI-format
   server on the computer (Ollama, LM Studio, llama.cpp or vLLM), a model name and an optional key.
   Chat, notes, Editor help and Daily Summary then use that model, and no Google key is needed.

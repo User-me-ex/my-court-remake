@@ -16,6 +16,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isSea, getRawAsset } from 'node:sea';
 import { webMiddleware } from './web.mjs';
+import { handleGeminiRequest, handleGeminiUpgrade, initGeminiProxy } from './geminiProxy.mjs';
 
 /** The folder of this file. In the packed .exe there is no file path, so use the start folder. */
 const here = (() => {
@@ -329,6 +330,7 @@ const readRequestBody = (req) =>
 const DB_MAGIC = Buffer.from('MYCOURTD1', 'ascii');
 const KEY_MAGIC = 'MYCOURTKEY2';
 const keyFile = path.join(dataDir, '.my-court.key');
+initGeminiProxy({ dataDir });
 let dbKey = null;
 
 const scryptKey = (password, salt) =>
@@ -723,6 +725,10 @@ const server = http.createServer((req, res) => {
     void handleDataRequest(req, res);
     return;
   }
+  if (url.pathname.startsWith('/api/gemini/')) {
+    void handleGeminiRequest(req, res, url);
+    return;
+  }
   if (url.pathname.startsWith('/api/web/')) {
     webMiddleware(req, res);
     return;
@@ -741,6 +747,17 @@ const server = http.createServer((req, res) => {
     return;
   }
   serveStatic(req, res, url.pathname);
+});
+
+server.on('upgrade', (req, socket, head) => {
+  const raw = req.url || '/';
+  if (!raw.startsWith('/api/gemini/ws/')) return;
+  const origin = req.headers.origin;
+  if ((origin && !originAllowed(origin)) || !hostHeaderAllowed(req.headers.host)) {
+    socket.destroy();
+    return;
+  }
+  handleGeminiUpgrade(req, socket, head);
 });
 
 /** Start Vite inside this server (development only). */

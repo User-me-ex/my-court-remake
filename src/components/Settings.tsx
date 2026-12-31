@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { ApiKeyEntry, AppSettings } from '../types';
+import type { AppSettings } from '../types';
+import { getApiKeyList, refreshApiKeys, saveApiKeys } from '../config';
 import { BACKUP_SECTION_IDS, storageService } from '../services/localStorageService';
 import type { BackupSectionId } from '../services/localStorageService';
 import { APP_NAME, APP_VERSION, GEMINI_VOICES, SPEECH_RECOGNITION_LANGUAGES } from '../constants';
@@ -25,6 +26,18 @@ interface SettingsProps {
 
 type Tab = 'appearance' | 'ai' | 'voice' | 'security' | 'data' | 'about';
 
+interface KeyRow {
+  id: string;
+  name: string;
+  masked: string;
+  /** A new key typed in this form. An existing saved key is never put in the page. */
+  typed: string;
+  isNew: boolean;
+}
+
+const keyRowsFromInfo = (info: { id: string; name: string; masked: string }[]): KeyRow[] =>
+  info.map((entry) => ({ id: entry.id, name: entry.name, masked: entry.masked, typed: '', isNew: false }));
+
 const THEMES: { value: AppSettings['theme']; label: string; swatch: string }[] = [
   { value: 'system', label: 'System', swatch: 'bg-gradient-to-r from-slate-100 to-slate-800' },
   { value: 'light', label: 'Light', swatch: 'bg-slate-100' },
@@ -46,7 +59,6 @@ const BACKUP_SECTIONS: { id: BackupSectionId; label: string; hint: string }[] = 
     hint: 'Fingerprint and face scan names, section passwords and locks. Scans open only on the device that made them',
   },
   { id: 'language', label: 'Language and app state', hint: 'The chosen language and the update notice you closed' },
-  { id: 'apiKeys', label: 'API keys', hint: 'The Gemini keys saved on this device' },
   { id: 'prompts', label: 'System prompts', hint: 'Assistant, notes, documents and navigation prompts' },
   { id: 'profile', label: 'Profile', hint: 'Name, photo and case details' },
   { id: 'chats', label: 'Chats and history', hint: 'Every conversation with its messages' },
@@ -55,6 +67,7 @@ const BACKUP_SECTIONS: { id: BackupSectionId; label: string; hint: string }[] = 
   { id: 'dailySummary', label: 'Daily activity and summaries', hint: 'The activity log and the saved summaries' },
   { id: 'pageDocuments', label: 'Page documents', hint: 'Editor documents with all their pages' },
   { id: 'uploadedDocuments', label: 'Uploaded documents', hint: 'The text and details of each upload' },
+  { id: 'witnesses', label: 'Witness statements', hint: 'Each witness name, side and statement' },
 ];
 
 const TABS: { id: Tab; label: string }[] = [
@@ -85,8 +98,9 @@ const Card: React.FC<{ title?: string; children: React.ReactNode }> = ({ title, 
 
 export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
   const [tab, setTab] = useState<Tab>('appearance');
-  const [keyRows, setKeyRows] = useState<ApiKeyEntry[]>(settings.apiKeys || []);
+  const [keyRows, setKeyRows] = useState<KeyRow[]>(() => keyRowsFromInfo(getApiKeyList()));
   const [keySaved, setKeySaved] = useState(false);
+  const [keyError, setKeyError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
@@ -126,10 +140,18 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
     };
   }, [tab]);
 
-  /* Keep the text inputs in step when the assistant changes settings. */
+  /* Read the saved key names from the local server each time the AI tab opens. */
   useEffect(() => {
-    setKeyRows(settings.apiKeys || []);
-  }, [settings.apiKeys]);
+    if (tab !== 'ai') return undefined;
+    let alive = true;
+    setKeyError('');
+    void refreshApiKeys().then((list) => {
+      if (alive) setKeyRows(keyRowsFromInfo(list));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [tab]);
 
   /* The assistant can open a Settings tab and change memories or data. */
   useEffect(() => {
@@ -186,12 +208,26 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
     return bytes > 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(2)} MB` : `${(bytes / 1024).toFixed(1)} KB`;
   }, [tick, settings, tab]);
 
-  /* Named API keys: the list order is the manual rank. The first key is tried first. */
-  const saveKeys = () => {
-    const cleaned = keyRows
-      .map((row, index) => ({ id: row.id || `key-${index + 1}`, name: row.name.trim() || `API ${index + 1}`, key: row.key.trim() }))
-      .filter((row) => row.key.length > 0);
-    update({ apiKeys: cleaned, geminiApiKey: cleaned[0]?.key || '' });
+  /* Named API keys: the list order is the manual rank. The keys stay on the local server. */
+  const saveKeys = async () => {
+    setKeyError('');
+    const rowsToSend = keyRows
+      .filter((row) => !row.isNew || row.typed.trim().length > 0)
+      .map((row, index) => ({
+        ...(row.isNew ? {} : { id: row.id }),
+        name: row.name.trim() || `API ${index + 1}`,
+        ...(row.typed.trim() ? { key: row.typed.trim() } : {}),
+      }));
+    if (rowsToSend.length === 0 && keyRows.some((row) => row.isNew)) {
+      setKeyError('Type the key for the new row, or remove the row.');
+      return;
+    }
+    const result = await saveApiKeys(rowsToSend);
+    if (!result.ok) {
+      setKeyError(result.error || 'The keys could not be saved.');
+      return;
+    }
+    setKeyRows(keyRowsFromInfo(result.keys));
     resetAiClients();
     setKeySaved(true);
     window.setTimeout(() => setKeySaved(false), 1600);
@@ -206,7 +242,7 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
   };
 
   const addKey = () =>
-    setKeyRows([...keyRows, { id: `key-${Date.now()}`, name: `API ${keyRows.length + 1}`, key: '' }]);
+    setKeyRows([...keyRows, { id: `new-${Date.now()}`, name: `API ${keyRows.length + 1}`, masked: '', typed: '', isNew: true }]);
 
   const removeKey = (id: string) => setKeyRows(keyRows.filter((row) => row.id !== id));
 
@@ -431,7 +467,8 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
           <Card title="API keys (fallback order)">
             <p className="text-xs text-gray-500 dark:text-gray-400">
               Each key has a name, so you can tell them apart. Rank 1 is used first. If a key fails or its limit is
-              reached, the app switches to the next key on its own.
+              reached, the app switches to the next key on its own. Saved keys are kept by the local server and
+              never shown in the browser again. Type a new key only when you want to replace one.
             </p>
             <div className="mt-3 space-y-3">
               {keyRows.length === 0 && (
@@ -454,11 +491,16 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
                     />
                     <input
                       type="password"
-                      value={row.key}
+                      autoComplete="off"
+                      value={row.typed}
                       onChange={(e) =>
-                        setKeyRows(keyRows.map((item) => (item.id === row.id ? { ...item, key: e.target.value } : item)))
+                        setKeyRows(keyRows.map((item) => (item.id === row.id ? { ...item, typed: e.target.value } : item)))
                       }
-                      placeholder="Paste the API key"
+                      placeholder={
+                        row.isNew
+                          ? 'Paste the API key'
+                          : `Saved (${row.masked}) – type a new key to replace it`
+                      }
                       aria-label={`API key ${index + 1}`}
                       className="min-w-0 flex-1 rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 px-2 py-1.5 text-sm"
                     />
@@ -496,12 +538,14 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
               >
                 Add API key
               </button>
-              <button onClick={saveKeys} className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-bold text-white hover:bg-primary-700">
+              <button onClick={() => void saveKeys()} className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-bold text-white hover:bg-primary-700">
                 {keySaved ? 'Saved' : 'Save keys'}
               </button>
             </div>
+            {keyError && <p className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">{keyError}</p>}
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              Keys are stored in your local SQLite database on this device. They are sent only to Google's Gemini API.
+              Keys are kept by the local server in this computer's data folder, not in the browser and not in a
+              backup file. The server sends them only to Google's Gemini API.
             </p>
           </Card>
 

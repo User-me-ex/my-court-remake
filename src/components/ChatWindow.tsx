@@ -17,6 +17,7 @@ import { ConfirmationModal } from './ConfirmationModal';
 import { LinkifiedText } from './LinkifiedText';
 import { getModelForRole, getModelLabel } from '../services/geminiService';
 import { isLocalModelReady } from '../services/localAssistant';
+import { useHasGeminiKey } from '../hooks/useHasGeminiKey';
 import {
   CheckIcon,
   CopyIcon,
@@ -49,6 +50,7 @@ const makeTitle = (messages: ChatMessage[]): string => {
 };
 
 export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language, initialHistoryKey, onGoToSettings, onStartLive }) => {
+  const hasGeminiKey = useHasGeminiKey();
   const [activeKey, setActiveKey] = useState<string | undefined>(initialHistoryKey);
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     if (!initialHistoryKey) return [];
@@ -61,6 +63,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isTemporary, setIsTemporary] = useState(false);
+  const [argueMode, setArgueMode] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [showHistoryPanel, setShowHistoryPanel] = useState(false);
@@ -272,7 +275,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
     const text = input.trim();
     if ((!text && !attachment) || isGenerating) return;
     /* A local model needs no Google key. */
-    if (!settings.geminiApiKey && !isLocalModelReady()) {
+    if (!hasGeminiKey && !isLocalModelReady()) {
       setError('Add your Gemini API key in Settings to use the assistant, or turn on a local model.');
       return;
     }
@@ -313,6 +316,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
         userProfile: user ?? undefined,
         currentView: 'chat',
         customInstruction: settings.customPrompts.aiAssistant?.trim() || undefined,
+        lawyerMode: argueMode,
         modelRole: 'aiAssistant',
         onStatus: (text) => setStatus(text),
       });
@@ -509,14 +513,21 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
           >
             {isTemporary ? 'Temporary chat on' : 'Temporary chat off'}
           </button>
-          {!settings.geminiApiKey && (
+          <button
+            onClick={() => setArgueMode((v) => !v)}
+            title="Read your documents, pictures and witness statements, then argue your side from the evidence"
+            className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${argueMode ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300' : 'bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-gray-400'}`}
+          >
+            {argueMode ? 'Argue like a lawyer: on' : 'Argue like a lawyer'}
+          </button>
+          {!hasGeminiKey && (
             <button onClick={onGoToSettings} className="ml-auto rounded-full bg-primary-50 dark:bg-primary-900/30 px-3 py-1 text-[11px] font-bold text-primary-700 dark:text-primary-300">
               Add API key
             </button>
           )}
           <button
             onClick={onStartLive}
-            className={`${settings.geminiApiKey ? 'ml-auto' : ''} inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-900/30 px-3 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50`}
+            className={`${hasGeminiKey ? 'ml-auto' : ''} inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-900/30 px-3 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50`}
             title="Talk to the same assistant by voice"
           >
             <MicIcon className="w-3.5 h-3.5" /> Live
@@ -526,7 +537,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
         {error && (
           <div className="mx-4 mt-3 flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-sm text-red-700 dark:text-red-300">
             <span className="flex-1">{error}</span>
-            {!settings.geminiApiKey && (
+            {!hasGeminiKey && (
               <button onClick={onGoToSettings} className="font-bold underline">Open Settings</button>
             )}
             <button onClick={() => setError(null)} aria-label="Dismiss">
@@ -640,7 +651,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
             </button>
           </div>
           <p className="mt-2 text-[11px] text-gray-400">
-            {isTemporary ? 'Temporary chat: this conversation is not saved.' : 'Enter to send, Shift+Enter for a new line.'}
+            {argueMode
+              ? 'Argue mode: tell the assistant your side. It reads your documents, pictures and witness statements, then argues that side. Not legal advice.'
+              : isTemporary
+                ? 'Temporary chat: this conversation is not saved.'
+                : 'Enter to send, Shift+Enter for a new line.'}
           </p>
         </div>
       </div>

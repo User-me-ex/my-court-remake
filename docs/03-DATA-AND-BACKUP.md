@@ -54,8 +54,17 @@ code). They are plumbing. They do not show in the interface.
 | `notes` | `id`, `last_modified`, `data` | Notes |
 | `memories` | `id`, `category`, `content`, `context`, `timestamp` | Facts the assistant remembers |
 
-The `kv` keys hold the settings, the conversations, the page documents, the uploads, the daily
-activity, the summaries, the language choice and the editor state.
+The `kv` keys hold the settings, the conversations, the page documents, the uploads, the witness
+statements (`case_witnesses`), the daily activity, the summaries, the language choice and the
+editor state.
+
+## Gemini API keys
+
+The Gemini API keys do not live in the database or in the browser. They live in
+`data/.gemini-keys` (readable by your user only) or in the server environment variable
+`GEMINI_API_KEY`. The server adds the key to every Gemini request; the page never receives it.
+An old database that still holds a key moves it to this file on the first start and removes it
+from the database.
 
 ## How the app reads and writes
 
@@ -63,8 +72,8 @@ Use `storageService` from `src/services/localStorageService.ts`. It is the only 
 
 - `getAppSettings()` / `saveAppSettings()` for settings and preferences.
 - `getUserProfile()` / `saveUserProfile()` for the profile.
-- Getters and setters for notes, memories, conversations, page documents, uploads, daily activity
-  and daily summaries.
+- Getters and setters for notes, memories, conversations, page documents, uploads, witness
+  statements, daily activity and daily summaries.
 - `readEditorUi()` / `writeEditorUi()` for the small Editor choices (last open file, list tab).
   They go to one key, `editor_ui_state`.
 
@@ -79,15 +88,18 @@ checkbox:
 1. Settings and preferences
 2. Security (scan names, section passwords, locks)
 3. Language and app state
-4. API keys
-5. System prompts
-6. Profile
-7. Chats and history
-8. AI memories
-9. Notes
-10. Daily activity and summaries
-11. Page documents
-12. Uploaded documents
+4. System prompts
+5. Profile
+6. Chats and history
+7. AI memories
+8. Notes
+9. Daily activity and summaries
+10. Page documents
+11. Uploaded documents
+12. Witness statements
+
+A backup file holds no API keys. Keys stay on the computer in `data/.gemini-keys`. An older
+backup that holds keys is still accepted; the keys in it are dropped.
 
 **Backup file name** is needed. The file is saved as that name, with `.json` on the end (`mycourt_backup_<time>` is no longer used). The Export button stays grey until the name has at least one letter or number. Characters that Windows refuses in a name, such as `/ \ : * ? " < > |`, become a space, and the name is cut at 60 characters.
 

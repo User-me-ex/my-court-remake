@@ -5,10 +5,11 @@ import { getAllModels, getEmbeddingModels, getModelById, getModelsFor } from './
 import { explainGeminiError } from './errorText';
 import { searchWeb, readPage, linksIn, cleanQuery } from './webService';
 import { storageService } from './localStorageService';
-import { getApiKey, getApiKeyList, getActiveApiKeyName, onApiKeyChange, rotateApiKey } from '../config';
+import { geminiApiBaseUrl, getApiKey, hasApiKey, onApiKeyChange } from '../config';
 import { memoryService, saveMemoryTool, forgetMemoryTool } from './memoryService';
 import { quotasService } from './quotasService';
 import { ASSISTANT_TOOLS, buildAssistantInstruction, buildDocumentReadingInstruction, executeAssistantTool } from './assistantCore';
+import { buildLegalArgumentInstruction } from './legalArgumentCore';
 import type { AssistantToolResult } from './assistantCore';
 import { getLocalModelConfig, isLocalModelReady, runLocalAssistantTurn } from './localAssistant';
 import { localChat } from './localModelService';
@@ -64,8 +65,7 @@ export const getModelLabel = (modelId: string): string => {
 
 export const checkModelHealthPing = async (modelId: string): Promise<boolean> => {
   try {
-    const key = getApiKey();
-    if (!key) return false;
+    if (!hasApiKey()) return false;
     const modelInfo = getModelById(modelId);
     if (modelInfo && !modelInfo.capabilities.text) {
       quotasService.recordUsage({ modelId, role: 'system', task: 'Live Ping', status: 'success' });
@@ -83,7 +83,12 @@ export const checkModelHealthPing = async (modelId: string): Promise<boolean> =>
 
 let _textClientInstance: GoogleGenAI | null = null;
 
-const createAiClient = () => new GoogleGenAI({ apiKey: getApiKey(), apiVersion: 'v1beta' });
+/* Every request goes to the local server, which adds the real key. The page never holds the key. */
+const createAiClient = () =>
+  new GoogleGenAI({
+    apiKey: getApiKey(),
+    httpOptions: { apiVersion: 'v1beta', baseUrl: geminiApiBaseUrl() },
+  });
 
 export const getTextClient = () => {
   if (!_textClientInstance) _textClientInstance = createAiClient();
@@ -168,8 +173,6 @@ async function callGeminiWithRetry<T>(operation: (model?: string) => Promise<T>,
     let lastError: unknown;
     let currentModel = initialModel || getModelForRole(role);
     const triedModels = new Set<string>();
-    /* Each named API key gets one turn per request before the error is final. */
-    let keyTries = 0;
     for (let i = 0; i < maxRetries; i++) {
       await checkGlobalCooldown();
       try {
@@ -183,19 +186,8 @@ async function callGeminiWithRetry<T>(operation: (model?: string) => Promise<T>,
         const isRateLimit = msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('quota');
         const isMissingModel = msg.includes('404') && (msg.includes('not found for API version') || msg.includes('NOT_FOUND'));
         const isServerBusy = /\b(500|502|503|504)\b|UNAVAILABLE|overload|high demand|internal error|abort|timed out|timeout/i.test(msg);
-        const isKeyProblem = /\b(401|403)\b|API key|API_KEY|PERMISSION_DENIED|UNAUTHENTICATED|invalid key|leaked/i.test(msg);
         quotasService.reportError(currentModel, error);
-        /* Bad or used-up key: switch to the next named key at once. */
-        if ((isKeyProblem || isRateLimit) && keyTries < getApiKeyList().length) {
-          const nextName = rotateApiKey();
-          if (nextName) {
-            keyTries++;
-            /* This attempt does not use up a model retry. */
-            if (i > 0) i--;
-            console.warn(`API key switch: now using "${nextName}" (${getActiveApiKeyName()}) after: ${msg.slice(0, 120)}`);
-            continue;
-          }
-        }
+        /* The local server tries the next saved key on a bad or used-up key. */
         if (i < maxRetries - 1 && (isMissingModel || isServerBusy)) {
           /* A retired or overloaded model: try the next one at once. */
           const fallbackModel = getNextTextFallbackModel(currentModel, triedModels);
@@ -423,6 +415,8 @@ export interface AssistantTurnOptions {
   focus?: string;
   customInstruction?: string;
   isVoice?: boolean;
+  /** True when "Argue like a lawyer" is on in Chat. */
+  lawyerMode?: boolean;
   maxRounds?: number;
   modelRole?: ModelRole;
 }
@@ -438,7 +432,7 @@ export interface AssistantTurnResult {
  * Tools run here, so one screen never needs its own copy of the logic.
  */
 export const runAssistantTurn = async (options: AssistantTurnOptions): Promise<AssistantTurnResult> => {
-  const { history, onChunk, onStatus, languageName, userProfile, currentView, focus, customInstruction, isVoice, maxRounds, modelRole } = options;
+  const { history, onChunk, onStatus, languageName, userProfile, currentView, focus, customInstruction, isVoice, lawyerMode, maxRounds, modelRole } = options;
   onStatus?.('Thinking…');
   const settings = storageService.getAppSettings();
   /* A message with a file attached is document reading: the default model reads it. */
@@ -455,6 +449,7 @@ export const runAssistantTurn = async (options: AssistantTurnOptions): Promise<A
   });
   if (settings.isMemoryEnabled) instruction += memoryService.formatMemoriesForPrompt('assistant');
   instruction += buildDocumentReadingInstruction();
+  if (lawyerMode) instruction += `\n\n${buildLegalArgumentInstruction()}`;
 
   /* Our own web reading: get the page or the search results before the model answers. */
   const latestUserText = [...history].reverse().find((message) => message.role === 'user')?.content || '';

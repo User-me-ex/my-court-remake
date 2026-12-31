@@ -8,6 +8,7 @@ import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { LinkifiedText } from './LinkifiedText';
 import { getModelForRole, getModelLabel } from '../services/geminiService';
 import { isLocalModelReady } from '../services/localAssistant';
+import { useHasGeminiKey } from '../hooks/useHasGeminiKey';
 import { ConfirmationModal } from './ConfirmationModal';
 import { BotIcon, CheckIcon, FileIcon, PlusIcon, SearchIcon, SparklesIcon, TrashIcon, XIcon } from './Icons';
 
@@ -52,6 +53,7 @@ const readBestSaveMs = (): number | null => {
 };
 
 export const NotesManager: React.FC<NotesManagerProps> = ({ settings, language, onGoToDocuments }) => {
+  const hasGeminiKey = useHasGeminiKey();
   const [notes, setNotes] = useState<Note[]>(() => storageService.getNotes().sort((a, b) => b.lastModified - a.lastModified));
   const [activeId, setActiveId] = useState<string | null>(() => storageService.getNotes()[0]?.id ?? null);
   const [search, setSearch] = useState('');
@@ -328,7 +330,7 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ settings, language, 
   const askAi = async () => {
     if (!aiPrompt.trim() || aiLoading) return;
     /* A local model needs no Google key. */
-    if (!settings.geminiApiKey && !isLocalModelReady()) {
+    if (!hasGeminiKey && !isLocalModelReady()) {
       setAiError('Add your Gemini API key in Settings first, or turn on a local model.');
       return;
     }

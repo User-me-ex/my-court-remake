@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EndSensitivity, GoogleGenAI, Modality, StartSensitivity } from '@google/genai';
 import type { LiveServerMessage, Session } from '@google/genai';
-import { getApiKey } from '../config';
+import { geminiApiBaseUrl, getApiKey, hasApiKey } from '../config';
 import type { AppView, ChatMessage, Language } from '../types';
 import { liveTranscriptService } from '../services/liveTranscriptService';
 import { getLiveModelChain } from '../services/geminiService';
@@ -255,7 +255,7 @@ export const useGeminiLiveVoice = ({ language, voiceName, currentView, onToolRes
       setError('Voice needs HTTPS or localhost.');
       return;
     }
-    if (!getApiKey()) {
+    if (!hasApiKey()) {
       setError('Add your Gemini API key in Settings to use live voice.');
       return;
     }
@@ -289,7 +289,11 @@ export const useGeminiLiveVoice = ({ language, voiceName, currentView, onToolRes
       await audioResumePromise;
       if (inCtx.state !== 'running') throw new Error('The microphone audio could not be started. Press Start talking and allow microphone access.');
 
-      const ai = new GoogleGenAI({ apiKey: getApiKey(), httpOptions: { apiVersion: 'v1beta' } });
+      /* The local server adds the real key to the live WebSocket link. */
+      const ai = new GoogleGenAI({
+        apiKey: getApiKey(),
+        httpOptions: { apiVersion: 'v1beta', baseUrl: geminiApiBaseUrl() },
+      });
       const lang = languageRef.current;
       const locale = LANG_TO_LOCALE[lang.code] || 'en-US';
       const instruction = instructionsFor(lang.name || 'English', currentView) + conversationContextRule();

@@ -24,8 +24,8 @@ There is one server process. It serves the app and both APIs on one port.
 - Screens are in `src/components/`. Each screen is one file, or one folder for the Editor.
 - Types are in `src/types.ts`. Constants and model lists are in `src/constants.ts`.
 - Text is in `public/locales/*.json`. `src/i18n.tsx` loads the language and gives the `t()` function.
-- `src/config.ts` keeps the ranked Gemini API keys in memory and moves to the next key when a
-  call fails.
+- `src/config.ts` keeps the Gemini key names and masked tails from the local server. The keys
+  themselves stay on the server and never enter the page.
 
 ## Services (`src/services/`)
 
@@ -54,6 +54,9 @@ There is one server process. It serves the app and both APIs on one port.
 - `index.mjs`: the HTTP server. It also starts Vite in development.
 - `web.mjs`: the web reader. It downloads pages with Node `fetch`, turns HTML into text, and
   searches DuckDuckGo Lite with Bing and Google News as fallbacks. Answers are cached for 5 minutes.
+- `geminiProxy.mjs`: keeps the Gemini API keys in `data/.gemini-keys`, sends Gemini API requests
+  with the key added on the server, and relays the live voice WebSocket. It tries the next saved
+  key when a key fails or its limit is reached.
 - `render.mjs`: renders pages that need JavaScript with the Chrome or Edge already on the computer.
 - `db-tool.mjs`: small command-line helpers for the database (`npm run db:key`, `npm run db:decrypt`).
 
@@ -66,6 +69,9 @@ There is one server process. It serves the app and both APIs on one port.
 | `/api/db/unlock` | `POST` (`password`) | Opens the key file with the password and keeps the key in memory. A wrong password is 401. |
 | `/api/db/password` | `POST` (`currentPassword`, `newPassword`) | Sets, changes or removes the database password. An empty new password removes it. |
 | `/api/db/start-fresh` | `POST` | The password is lost: the server renames the locked files and starts a new empty database. It answers 400 when the database has no password. |
+| `/api/gemini/keys` | `GET`, `POST` | Key names and masked tails, or a new ranked key list. Keys are never sent back. |
+| `/api/gemini/...` | `GET`, `POST` | Gemini API proxy. The server adds the real key; the browser sends only a placeholder. |
+| `/api/gemini/ws/...` | WebSocket | Live voice WebSocket proxy. The server adds the real key. |
 | `/api/web/search` | `GET` (`?q=`, `?limit=`) | Web search. |
 | `/api/web/read` | `GET` (`?url=`) | Read one page as text. |
 | `/api/web/status` | `GET` | Says if a Chrome or Edge is free to render pages. |

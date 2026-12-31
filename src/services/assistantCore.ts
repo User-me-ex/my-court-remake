@@ -19,6 +19,7 @@ import {
   updatePageObject as updatePageObjectAction,
 } from './pageDocTools';
 import { getEvidenceEntries, listEvidenceText, readEvidence } from './evidenceTools';
+import { listWitnessesText, normalizeWitnessSide, readWitnessText } from './witnessTools';
 import { listUploadedDocumentsText, readUploadedDocument } from './uploadedDocumentTools';
 import { embedDocuments, searchDocuments } from './documentIndexService';
 import { uploadedDocumentTypeLabel } from './documentIngest';
@@ -35,6 +36,7 @@ import {
   requestShowSummary,
 } from './appEvents';
 import { dailyActivityService } from './dailyActivityService';
+import { getApiKeyList, saveApiKeys } from '../config';
 import { localDayKey } from './dailyActivityCore';
 
 /**
@@ -337,6 +339,43 @@ export const readUploadedDocumentTool = tool(
   }
 );
 
+export const listWitnessesTool = tool(
+  'listWitnesses',
+  'List the witness statements the user saved in the Documents screen (name, side, preview and id). Use it before readWitness when the user asks about witnesses or a case argument.',
+  { query: { type: Type.STRING, description: 'Optional words to filter witnesses by name or statement text.' } }
+);
+
+export const readWitnessTool = tool(
+  'readWitness',
+  'Read the full saved statement of one witness. The statement is in the witness\'s own words. Get the id or name from listWitnesses.',
+  {
+    witnessId: { type: Type.STRING, description: 'The witness id from listWitnesses.' },
+    name: { type: Type.STRING, description: 'Optional witness name when you have no id.' },
+  }
+);
+
+export const saveWitnessTool = tool(
+  'saveWitness',
+  'Save a witness statement that the user gave you, word for word. Only use the exact words the user typed or said. Never write, complete, shorten or change a witness statement. If the user has not given the statement text, ask for it first and save nothing. A witness statement must be in the witness\'s own words.',
+  {
+    witnessId: { type: Type.STRING, description: 'Optional id from listWitnesses to change that saved witness. Leave empty to add a new witness.' },
+    name: { type: Type.STRING, description: 'The witness name.' },
+    side: { type: Type.STRING, description: 'my side, other side or not sure.' },
+    statement: { type: Type.STRING, description: 'The statement text, exactly as the user gave it.' },
+  },
+  ['name', 'statement']
+);
+
+export const deleteWitnessTool = tool(
+  'deleteWitness',
+  'Delete one saved witness statement. Call it with confirm true only after the user clearly agrees.',
+  {
+    witnessId: { type: Type.STRING, description: 'The witness id from listWitnesses.' },
+    name: { type: Type.STRING, description: 'Optional witness name when you have no id.' },
+    confirm: { type: Type.BOOLEAN, description: 'True only after the user clearly agrees to delete the statement.' },
+  }
+);
+
 export const embedDocumentsTool = tool(
   'embedDocuments',
   'Build a search index (embeddings) for uploaded documents. Use it for a long document (about 100 pages or 200,000 characters or more) or for a task across many documents. Give a documentId or name to index one document, or no argument to index all long documents. A short document is not indexed: read it with readUploadedDocument.',
@@ -618,6 +657,10 @@ export const ASSISTANT_TOOLS: FunctionDeclaration[] = [
   readEvidenceTool,
   listUploadedDocumentsTool,
   readUploadedDocumentTool,
+  listWitnessesTool,
+  readWitnessTool,
+  saveWitnessTool,
+  deleteWitnessTool,
   embedDocumentsTool,
   searchDocumentsTool,
   searchAppTool,
@@ -821,6 +864,54 @@ const runAssistantTool = async (
       return { result: outcome.result, ...(outcome.images ? { images: outcome.images } : {}) };
     }
 
+    case 'listWitnesses':
+      return { result: listWitnessesText(str('query')) };
+
+    case 'readWitness':
+      return { result: readWitnessText(args) };
+
+    case 'saveWitness': {
+      const name = str('name');
+      const statement = str('statement');
+      if (!name) return { result: 'The witness needs a name. Nothing was saved.' };
+      if (!statement) {
+        return {
+          result: 'No statement text was given. Ask the user for the witness\'s own words first. Nothing was saved.',
+        };
+      }
+      const existing = str('witnessId') ? storageService.getWitnessStatement(str('witnessId')) : null;
+      const saved = {
+        id: existing?.id || `witness_${Date.now()}`,
+        name,
+        side: normalizeWitnessSide(str('side') || existing?.side),
+        statement,
+        updatedAt: Date.now(),
+      };
+      storageService.saveWitnessStatement(saved);
+      return {
+        result: `${existing ? 'Updated' : 'Saved'} the witness statement for ${saved.name} (id: ${saved.id}).`,
+        changed: true,
+      };
+    }
+
+    case 'deleteWitness': {
+      const id = str('witnessId');
+      const name = str('name').toLowerCase();
+      const list = storageService.getWitnessStatements();
+      const found =
+        (id && list.find((item) => item.id === id)) ||
+        (name && (list.find((item) => item.name.toLowerCase() === name) || list.find((item) => item.name.toLowerCase().includes(name)))) ||
+        null;
+      if (!found) return { result: 'That witness statement was not found. Use listWitnesses to see the saved witnesses.' };
+      if (!truthy(args.confirm)) {
+        return {
+          result: `Not deleted. Ask the user to confirm the deletion of ${found.name}'s statement first, then call again with confirm true.`,
+        };
+      }
+      storageService.deleteWitnessStatement(found.id);
+      return { result: `Deleted the witness statement for ${found.name}.`, changed: true };
+    }
+
     case 'embedDocuments': {
       const outcome = await embedDocuments(args);
       return { result: outcome.result, changed: outcome.changed };
@@ -984,17 +1075,36 @@ const runAssistantTool = async (
       return { result: describeSettings() };
 
     case 'updateSettings': {
-      const outcome = buildSettingsUpdate(args);
+      const toolArgs: Record<string, unknown> = { ...args };
+      const extraChanges: string[] = [];
+      const extraErrors: string[] = [];
+      /* The API key stays on the local server; the page never stores it. */
+      if (Object.prototype.hasOwnProperty.call(args, 'geminiApiKey') && typeof args.geminiApiKey === 'string') {
+        delete toolArgs.geminiApiKey;
+        const key = args.geminiApiKey.trim();
+        const current = getApiKeyList();
+        const rows = !key
+          ? []
+          : current.length
+            ? current.map((entry, index) => ({ id: entry.id, name: entry.name, ...(index === 0 ? { key } : {}) }))
+            : [{ id: 'key-1', name: 'Main key', key }];
+        const saved = await saveApiKeys(rows);
+        if (saved.ok) extraChanges.push(key ? 'Gemini API key → updated' : 'Gemini API key → removed');
+        else extraErrors.push(saved.error || 'The Gemini API key was not saved.');
+      }
+      const outcome = buildSettingsUpdate(toolArgs);
       if (outcome.changes.length > 0) {
         storageService.saveAppSettings(outcome.next);
         handlers.applySettings?.(outcome.next);
       }
       const lines: string[] = [];
-      if (outcome.changes.length > 0) lines.push(`Updated settings: ${outcome.changes.join('; ')}.`);
-      if (outcome.errors.length > 0) lines.push(`Not changed: ${outcome.errors.join(' ')}`);
+      const allChanges = [...outcome.changes, ...extraChanges];
+      const allErrors = [...outcome.errors, ...extraErrors];
+      if (allChanges.length > 0) lines.push(`Updated settings: ${allChanges.join('; ')}.`);
+      if (allErrors.length > 0) lines.push(`Not changed: ${allErrors.join(' ')}`);
       return {
         result: lines.join('\n') || 'No settings were changed.',
-        changed: outcome.changes.length > 0,
+        changed: allChanges.length > 0,
       };
     }
 
@@ -1504,6 +1614,7 @@ export const buildAssistantInstruction = (context: AssistantContext): string => 
     'You can also list, read, create and edit the user\'s page documents (pages with text boxes, shapes, lines and images). Use listPageDocuments to find the document id first, then addPageObject or updatePageObject to build or change it. After changing a page document, tell the user it is in the Editor. readPageDocument gives the full text of every object; for long documents call it again with a higher startChar until it says this is the end.',
     'The Documents screen also holds images attached to conversations (listEvidence, readEvidence). When the user asks about an attached image, call listEvidence and then readEvidence so the image is shown to you, and answer from what you see.',
     'The user can upload official documents in the Documents screen: PDFs, images, text files, Word documents, spreadsheets and presentations. When the user asks about an uploaded document, call listUploadedDocuments and then readUploadedDocument. Extracted text is returned in the tool result, and images, PDFs or original Office files are attached for you to view directly. For long extracted text call readUploadedDocument again with a higher startChar until it says this is the end. Never say you cannot read uploaded files: list and read them with the tools.',
+    'The user can save witness statements in the Documents screen (listWitnesses, readWitness, saveWitness, deleteWitness). Call listWitnesses and readWitness when the user asks about a witness or a case argument. Never write, complete or change the text of a witness statement: saveWitness only stores the exact words the user gave, and a witness statement must be in the witness\'s own words. Ask the user for the statement first when it is missing.',
     'Big document tasks: when one uploaded document is about 100 pages or more (200,000 characters or more), or the task needs many documents at once, call embedDocuments for that document (or with no id for all long documents). Then call searchDocuments with short queries to find the best parts (at most two searches for one question, then answer from what you got), and call readUploadedDocument with the returned documentId and startChar when you need exact words or more text. For a normal or short file do not use embeddings: call readUploadedDocument directly. If searchDocuments says a document is not indexed, call embedDocuments first.',
     'When the user asks about current news or facts, search the web once and read the best page, then answer.',
     'Keep each search short, three to six words. Do not repeat the same search.',

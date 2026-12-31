@@ -11,11 +11,10 @@
  */
 
 import { AVAILABLE_MODELS, AVAILABLE_EMBEDDING_MODELS, DEFAULT_LIVE_MODEL_ID, DEFAULT_MODEL_ID, type ModelInfo } from '../constants';
-import { getApiKey, onApiKeyChange } from '../config';
+import { geminiApiBaseUrl, hasApiKey, onApiKeyChange } from '../config';
 import { getValue, setValue } from './sqliteService';
 import { explainGeminiError } from './errorText';
 
-const API_BASE = 'https://generativelanguage.googleapis.com';
 const API_VERSION = 'v1beta';
 const CACHE_KEY = 'gemini_model_list';
 const CACHE_TTL = 24 * 60 * 60 * 1000;
@@ -165,8 +164,7 @@ let inFlight: Promise<ModelState> | null = null;
 /** Fetch `/models` from the Gemini API and save the answer. */
 export const refreshModels = async (): Promise<ModelState> => {
   if (inFlight) return inFlight;
-  const key = getApiKey();
-  if (!key) {
+  if (!hasApiKey()) {
     state = { ...state, isLoading: false, error: 'Add your Gemini API key in Settings to load the model list.' };
     notify();
     return state;
@@ -180,7 +178,8 @@ export const refreshModels = async (): Promise<ModelState> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), MODEL_LIST_TIMEOUT_MS);
     try {
-      const url = `${API_BASE}/${API_VERSION}/models?key=${encodeURIComponent(key)}&pageSize=1000`;
+      /* The local server adds the key; the query carries no key. */
+      const url = `${geminiApiBaseUrl()}/${API_VERSION}/models?pageSize=1000`;
       const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) {
         let detail = `The model list request failed (code ${response.status}).`;
@@ -230,12 +229,12 @@ export const initModels = (): void => {
   }
   notify();
   /* Fetch again when a key exists, even if the cache is fresh, so new models appear. */
-  if (getApiKey()) void refreshModels();
+  if (hasApiKey()) void refreshModels();
 };
 
 /** A new API key means the saved list may be for another account. */
 onApiKeyChange(() => {
-  if (!getApiKey()) return;
+  if (!hasApiKey()) return;
   if (state.fetchedAt && Date.now() - state.fetchedAt < 60_000) return;
   void refreshModels();
 });
