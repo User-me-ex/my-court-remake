@@ -113,7 +113,7 @@ export const FloatingLiveAi: React.FC<FloatingLiveAiProps> = ({
       </div>
 
       <div className="px-4 py-2 border-b border-gray-200 dark:border-slate-800">
-        <p className="text-[11px] text-gray-400">
+        <p className="text-xs text-gray-400">
           Live AI uses the default live model. Change it in Settings, AI &amp; Models.
         </p>
       </div>
@@ -231,7 +231,7 @@ export const FloatingLiveAi: React.FC<FloatingLiveAiProps> = ({
           <XIcon className="w-4 h-4" />
         </button>
       </div>
-      <p className="px-4 pb-3 text-[11px] text-gray-400">
+      <p className="px-4 pb-3 text-xs text-gray-400">
         Transcript is saved as <span className="font-semibold">Live AI (voice)</span> in Chat.
       </p>
     </div>

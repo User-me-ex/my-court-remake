@@ -18,6 +18,7 @@ import { LinkifiedText } from './LinkifiedText';
 import { getModelForRole, getModelLabel } from '../services/geminiService';
 import { isLocalModelReady } from '../services/localAssistant';
 import { useHasGeminiKey } from '../hooks/useHasGeminiKey';
+import { OFFICIAL_SOURCE_HINT, checkSources } from '../services/sourceCheckCore';
 import {
   CheckIcon,
   CopyIcon,
@@ -71,6 +72,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
   const [onlyPinned, setOnlyPinned] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [deleteKey, setDeleteKey] = useState<string | null>(null);
+  const [sourceOpenIndex, setSourceOpenIndex] = useState<number | null>(null);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -85,6 +87,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
     continuous: true,
     onSpeechEnd: (text) => setInput((prev) => (prev ? `${prev} ${text}` : text)),
   });
+
+  /* Local source check for every saved answer. It only flags quotes and citations; it does not prove them. */
+  const sourceChecks = useMemo(
+    () => messages.map((message) => (message.role === 'model' && message.content ? checkSources(message.content) : null)),
+    [messages]
+  );
 
   const histories = useMemo(() => {
     void refreshTick;
@@ -407,7 +415,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
             <button
               onClick={() => setOnlyPinned((value) => !value)}
               aria-pressed={onlyPinned}
-              className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+              className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors ${
                 onlyPinned
                   ? 'border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
                   : 'border-gray-200 dark:border-slate-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-800'
@@ -419,7 +427,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
               onClick={exportChats}
               disabled={histories.length === 0}
               title="Export conversations"
-              className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-gray-200 dark:border-slate-700 px-2 py-1.5 text-[11px] font-semibold text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-40"
+              className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-gray-200 dark:border-slate-700 px-2 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-40"
             >
               <DownloadIcon className="w-3.5 h-3.5" /> Export
             </button>
@@ -427,7 +435,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
               onClick={() => setConfirmClear(true)}
               disabled={histories.length === 0}
               title="Clear all conversations"
-              className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-red-200 dark:border-red-900 px-2 py-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-40"
+              className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-red-200 dark:border-red-900 px-2 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-40"
             >
               <TrashIcon className="w-3.5 h-3.5" /> Clear
             </button>
@@ -456,7 +464,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
                     {h.isPinned && <PinIcon className="w-3 h-3 shrink-0 text-amber-500" />}
                     <span className="truncate">{h.title}</span>
                   </p>
-                  <p className="text-[11px] text-gray-400">
+                  <p className="text-xs text-gray-400">
                     {new Date(h.timestamp).toLocaleDateString()} · {h.messages.length} msgs
                   </p>
                 </button>
@@ -499,35 +507,35 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
             <ClockIconSmall />
           </button>
           {/* One model for every task. Change it in Settings, AI & Models. */}
-          <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 dark:bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-gray-500 dark:text-gray-400">
+          <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-bold text-gray-500 dark:text-gray-400">
             {getModelLabel(getModelForRole('global', 'text'))}
           </span>
           {activeKey === LIVE_CHAT_KEY && (
-            <span className="rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+            <span className="rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
               Live AI transcript
             </span>
           )}
           <button
             onClick={() => setIsTemporary((v) => !v)}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${isTemporary ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-gray-400'}`}
+            className={`rounded-full px-2.5 py-1 text-xs font-bold ${isTemporary ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-gray-400'}`}
           >
             {isTemporary ? 'Temporary chat on' : 'Temporary chat off'}
           </button>
           <button
             onClick={() => setArgueMode((v) => !v)}
             title="Read your documents, pictures and witness statements, then argue your side from the evidence"
-            className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${argueMode ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300' : 'bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-gray-400'}`}
+            className={`rounded-full px-2.5 py-1 text-xs font-bold ${argueMode ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300' : 'bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-gray-400'}`}
           >
             {argueMode ? 'Argue like a lawyer: on' : 'Argue like a lawyer'}
           </button>
           {!hasGeminiKey && (
-            <button onClick={onGoToSettings} className="ml-auto rounded-full bg-primary-50 dark:bg-primary-900/30 px-3 py-1 text-[11px] font-bold text-primary-700 dark:text-primary-300">
+            <button onClick={onGoToSettings} className="ml-auto rounded-full bg-primary-50 dark:bg-primary-900/30 px-3 py-1 text-xs font-bold text-primary-700 dark:text-primary-300">
               Add API key
             </button>
           )}
           <button
             onClick={onStartLive}
-            className={`${hasGeminiKey ? 'ml-auto' : ''} inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-900/30 px-3 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50`}
+            className={`${hasGeminiKey ? 'ml-auto' : ''} inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-900/30 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50`}
             title="Talk to the same assistant by voice"
           >
             <MicIcon className="w-3.5 h-3.5" /> Live
@@ -589,6 +597,41 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
                     <button onClick={() => speakMessage(message)} className="inline-flex items-center gap-1 hover:text-primary-500">
                       <SpeakerOnIcon className="w-3.5 h-3.5" /> {isSpeaking ? 'Stop' : 'Listen'}
                     </button>
+                    {sourceChecks[index] && (
+                      <button
+                        onClick={() => setSourceOpenIndex((open) => (open === index ? null : index))}
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
+                          sourceChecks[index]!.needsSourceCount > 0
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                            : 'bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-gray-400'
+                        }`}
+                        title="Check quotes and citations for a source"
+                      >
+                        Check sources
+                        {sourceChecks[index]!.items.length > 0
+                          ? ` (${sourceChecks[index]!.needsSourceCount || sourceChecks[index]!.items.length})`
+                          : ''}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {message.role === 'model' && message.content && sourceOpenIndex === index && sourceChecks[index] && (
+                  <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                    <p className="font-bold">{sourceChecks[index]!.summary}</p>
+                    {sourceChecks[index]!.items.length > 0 && (
+                      <ul className="mt-2 space-y-2">
+                        {sourceChecks[index]!.items.map((item, itemIndex) => (
+                          <li key={`${item.kind}-${itemIndex}`}>
+                            <span className="font-semibold">
+                              {item.kind === 'quote' ? 'Quotation' : 'Citation'}: "{item.text}"
+                            </span>
+                            <span className="block">{item.reason}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <p className="mt-2">{OFFICIAL_SOURCE_HINT}</p>
+                    <p className="mt-1 opacity-80">{sourceChecks[index]!.disclaimer}</p>
                   </div>
                 )}
               </div>
@@ -650,7 +693,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
               <SendIcon className="w-5 h-5" />
             </button>
           </div>
-          <p className="mt-2 text-[11px] text-gray-400">
+          <p className="mt-2 text-xs text-gray-400">
             {argueMode
               ? 'Argue mode: tell the assistant your side. It reads your documents, pictures and witness statements, then argues that side. Not legal advice.'
               : isTemporary

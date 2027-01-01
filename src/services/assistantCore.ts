@@ -21,6 +21,10 @@ import {
 import { getEvidenceEntries, listEvidenceText, readEvidence } from './evidenceTools';
 import { listWitnessesText, normalizeWitnessSide, readWitnessText } from './witnessTools';
 import { listUploadedDocumentsText, readUploadedDocument } from './uploadedDocumentTools';
+import { buildTimeline, listCasesText, readCaseText } from './caseTools';
+import { checkSources, formatSourceCheck } from './sourceCheckCore';
+import { createDocumentFromTemplate } from './documentTemplateService';
+import { DOCUMENT_TEMPLATES } from './documentTemplates';
 import { embedDocuments, searchDocuments } from './documentIndexService';
 import { uploadedDocumentTypeLabel } from './documentIngest';
 import { downloadPageDocFile, type ExportFormat } from './documentExport';
@@ -185,8 +189,11 @@ export const appendToNoteTool = tool(
 
 export const listPageDocumentsTool = tool(
   'listPageDocuments',
-  'List the user\'s page documents (the documents made with the page editor: paper pages with text boxes and shapes). Use it to find a document before reading or editing it.',
-  { query: { type: Type.STRING, description: 'Optional words to filter page documents by title.' } }
+  'List the user\'s page documents (the documents made with the page editor: paper pages with text boxes and shapes). Use it to find a document before reading or editing it. Give caseName to list only the documents of that case.',
+  {
+    query: { type: Type.STRING, description: 'Optional words to filter page documents by title.' },
+    caseName: { type: Type.STRING, description: 'Optional case name or id. Lists only the page documents in that case. Use listCases to find case names.' },
+  }
 );
 
 export const readPageDocumentTool = tool(
@@ -203,6 +210,7 @@ export const createPageDocumentTool = tool(
   'Create a new page document in the Documents screen, with paper size, orientation and blank pages.',
   {
     title: { type: Type.STRING, description: 'Title of the document.' },
+    caseName: { type: Type.STRING, description: 'Optional case name or id. The new document is saved in that case.' },
     size: { type: Type.STRING, description: 'Paper size: a4, letter, legal, a5, a3, b5 or custom. Default a4.' },
     orientation: { type: Type.STRING, description: 'portrait or landscape. Default portrait.' },
     customWidth: { type: Type.NUMBER, description: 'Custom paper width in millimetres (only for size custom).' },
@@ -325,8 +333,11 @@ export const readEvidenceTool = tool(
 
 export const listUploadedDocumentsTool = tool(
   'listUploadedDocuments',
-  'List the documents the user uploaded in the Documents screen (PDF, image, text, Word, spreadsheet or presentation). Use it to find the document id or name before reading one.',
-  { query: { type: Type.STRING, description: 'Optional words to filter uploaded documents by file name, type or text.' } }
+  'List the documents the user uploaded in the Documents screen (PDF, image, text, Word, spreadsheet or presentation). Use it to find the document id or name before reading one. Give caseName to list only the documents of that case.',
+  {
+    query: { type: Type.STRING, description: 'Optional words to filter uploaded documents by file name, type or text.' },
+    caseName: { type: Type.STRING, description: 'Optional case name or id. Lists only the uploaded documents in that case. Use listCases to find case names.' },
+  }
 );
 
 export const readUploadedDocumentTool = tool(
@@ -374,6 +385,48 @@ export const deleteWitnessTool = tool(
     name: { type: Type.STRING, description: 'Optional witness name when you have no id.' },
     confirm: { type: Type.BOOLEAN, description: 'True only after the user clearly agrees to delete the statement.' },
   }
+);
+
+export const listCasesTool = tool(
+  'listCases',
+  'List the cases saved in the Documents screen (name, note, id and document count). A case groups its own documents so two matters stay apart. Use it before reading a case or when the user names a case.',
+  { query: { type: Type.STRING, description: 'Optional words to filter cases by name or note.' } }
+);
+
+export const readCaseTool = tool(
+  'readCase',
+  'Read one case: its note and the uploaded documents and page documents that belong to it. Use listCases first if you do not know the exact case name.',
+  {
+    caseName: { type: Type.STRING, description: 'The case name from listCases.' },
+    caseId: { type: Type.STRING, description: 'Optional case id when you have it.' },
+  }
+);
+
+export const checkSourcesTool = tool(
+  'checkSources',
+  'Check text for quotations and citations (case names, neutral and reporter citations, sections and articles) and flag the ones that have no source nearby. Use it before you give a quotation or citation, or when the user asks you to check a draft. It does not prove that a source is real: ask the user for the official source and tell them to check the court website, official gazette or statute database.',
+  { text: { type: Type.STRING, description: 'The text to check for quotes and citations.' } },
+  ['text']
+);
+
+export const buildTimelineTool = tool(
+  'buildTimeline',
+  'Build a date-sorted timeline from readable uploaded documents and witness statements. Each line shows the date, the sentence around it and its source name. Use it when the user asks for a chronology, sequence of events or key dates.',
+  {
+    caseName: { type: Type.STRING, description: 'Optional case name or id. Uses only the uploaded documents of that case (witness statements are shared and always included).' },
+    documentId: { type: Type.STRING, description: 'Optional uploaded document id. Uses only that document.' },
+  }
+);
+
+export const createDocumentFromTemplateTool = tool(
+  'createDocumentFromTemplate',
+  `Create a page document from a common draft template. The document is a starting point with [placeholders] to fill in. Templates: ${DOCUMENT_TEMPLATES.map((item) => `${item.id} (${item.name})`).join(', ')}.`,
+  {
+    template: { type: Type.STRING, description: 'Template id or name.' },
+    title: { type: Type.STRING, description: 'Optional title for the new document. Default is the template name.' },
+    caseName: { type: Type.STRING, description: 'Optional case name or id. The new document is saved in that case.' },
+  },
+  ['template']
 );
 
 export const embedDocumentsTool = tool(
@@ -428,8 +481,9 @@ export const getSettingsTool = tool(
 
 export const updateSettingsTool = tool(
   'updateSettings',
-  'Change any My Court setting. Only send the settings you want to change; the rest stay as they are. Covers theme, text-to-speech, voice engine, Gemini/browser voice, speech rate and pitch, speech recognition language, voice commands, continuous listening, volumes, notes autosave, Shift+Enter behaviour, Gemini API key, per-feature AI models (chat, notes helper, daily summary, live voice), memory, temporary chat, system prompts, privacy lock password/hint and locked screens.',
+  'Change any My Court setting. Only send the settings you want to change; the rest stay as they are. Covers UI text size in pixels, theme, text-to-speech, voice engine, Gemini/browser voice, speech rate and pitch, speech recognition language, voice commands, continuous listening, volumes, notes autosave, Shift+Enter behaviour, Gemini API key, per-feature AI models (chat, notes helper, daily summary, live voice), memory, temporary chat, system prompts, privacy lock password/hint and locked screens.',
   {
+    uiFontPx: { type: Type.NUMBER, description: 'UI text size base in pixels, 14 to 28. Presets: 16, 18 (default), 20, 24.' },
     theme: { type: Type.STRING, description: `App theme: ${APP_THEMES.join(', ')}.` },
     isTtsEnabled: { type: Type.BOOLEAN, description: 'Read assistant replies aloud (text to speech).' },
     voiceEngine: { type: Type.STRING, description: 'Voice engine: "gemini" for Gemini voice or "browser" for the browser voice.' },
@@ -661,6 +715,11 @@ export const ASSISTANT_TOOLS: FunctionDeclaration[] = [
   readWitnessTool,
   saveWitnessTool,
   deleteWitnessTool,
+  listCasesTool,
+  readCaseTool,
+  checkSourcesTool,
+  buildTimelineTool,
+  createDocumentFromTemplateTool,
   embedDocumentsTool,
   searchDocumentsTool,
   searchAppTool,
@@ -843,7 +902,7 @@ const runAssistantTool = async (
     }
 
     case 'listPageDocuments':
-      return { result: listPageDocs(str('query')) };
+      return { result: listPageDocs(str('query'), str('caseName')) };
 
     case 'readPageDocument':
       return { result: readPageDocText(str('docId') || str('title'), Math.max(0, Number(args?.startChar) || 0)) };
@@ -857,7 +916,7 @@ const runAssistantTool = async (
     }
 
     case 'listUploadedDocuments':
-      return { result: listUploadedDocumentsText(str('query')) };
+      return { result: listUploadedDocumentsText(str('query'), str('caseName')) };
 
     case 'readUploadedDocument': {
       const outcome = readUploadedDocument(args);
@@ -910,6 +969,28 @@ const runAssistantTool = async (
       }
       storageService.deleteWitnessStatement(found.id);
       return { result: `Deleted the witness statement for ${found.name}.`, changed: true };
+    }
+
+    case 'listCases':
+      return { result: listCasesText(str('query')) };
+
+    case 'readCase':
+      return { result: readCaseText(args) };
+
+    case 'checkSources': {
+      const text = str('text');
+      if (!text) return { result: 'No text was given to check. Send the text to check for quotes and citations.' };
+      return { result: formatSourceCheck(checkSources(text)) };
+    }
+
+    case 'buildTimeline': {
+      const outcome = buildTimeline({ caseName: str('caseName') || str('case'), documentId: str('documentId') });
+      return { result: outcome.message };
+    }
+
+    case 'createDocumentFromTemplate': {
+      const outcome = createDocumentFromTemplate(args);
+      return { result: outcome.message, changed: outcome.ok };
     }
 
     case 'embedDocuments': {
@@ -1612,10 +1693,14 @@ export const buildAssistantInstruction = (context: AssistantContext): string => 
     'Content: createNote, listNotes, readNote, updateNote, deleteNote manage notes. listChats, readChat and manageChat open, start, rename, pin, delete, export or clear conversations and switch temporary chat. updateProfile changes the profile. managePageDocument opens, renames, resizes, duplicates, downloads (PDF, DOCX, TXT, MD, HTML, RTF) or deletes page documents. listEvidence, readEvidence and openEvidence handle attached images. manageMemories lists, saves, deletes or clears memories. getTodayActivity and generateDailySummary handle today\'s summary. manageData exports or imports a backup, and can reset all data only after the user confirms. manageLiveVoice opens, starts, stops, mutes or closes the Live AI panel. pageEditorAction exports the open page as PNG or prints it.',
     'When the user asks for several changes, make all the tool calls in the same turn. Do not invent ids: list or search first. For destructive actions (delete a chat, clear all chats, delete a document or page, reset all data) call the tool with confirm true only after the user clearly agrees; if not sure, ask one short question first. For updateSettings send only the properties to change.',
     'You can also list, read, create and edit the user\'s page documents (pages with text boxes, shapes, lines and images). Use listPageDocuments to find the document id first, then addPageObject or updatePageObject to build or change it. After changing a page document, tell the user it is in the Editor. readPageDocument gives the full text of every object; for long documents call it again with a higher startChar until it says this is the end.',
+    'The Documents screen can group documents by case (listCases, readCase). When the user names a case, call readCase and give caseName to listUploadedDocuments, listPageDocuments and createPageDocument so only that case is used. A new page document saved for a named case goes into that case. Witness statements are shared and are not inside one case.',
     'The Documents screen also holds images attached to conversations (listEvidence, readEvidence). When the user asks about an attached image, call listEvidence and then readEvidence so the image is shown to you, and answer from what you see.',
     'The user can upload official documents in the Documents screen: PDFs, images, text files, Word documents, spreadsheets and presentations. When the user asks about an uploaded document, call listUploadedDocuments and then readUploadedDocument. Extracted text is returned in the tool result, and images, PDFs or original Office files are attached for you to view directly. For long extracted text call readUploadedDocument again with a higher startChar until it says this is the end. Never say you cannot read uploaded files: list and read them with the tools.',
     'The user can save witness statements in the Documents screen (listWitnesses, readWitness, saveWitness, deleteWitness). Call listWitnesses and readWitness when the user asks about a witness or a case argument. Never write, complete or change the text of a witness statement: saveWitness only stores the exact words the user gave, and a witness statement must be in the witness\'s own words. Ask the user for the statement first when it is missing.',
     'Big document tasks: when one uploaded document is about 100 pages or more (200,000 characters or more), or the task needs many documents at once, call embedDocuments for that document (or with no id for all long documents). Then call searchDocuments with short queries to find the best parts (at most two searches for one question, then answer from what you got), and call readUploadedDocument with the returned documentId and startChar when you need exact words or more text. For a normal or short file do not use embeddings: call readUploadedDocument directly. If searchDocuments says a document is not indexed, call embedDocuments first.',
+    'For a chronology or key dates, call buildTimeline (optionally with caseName or documentId) and answer from its list with the source names.',
+    'For a common draft, use createDocumentFromTemplate (demand-letter, legal-notice, simple-agreement, affidavit). Tell the user that the [placeholders] need to be filled in and the draft must be checked.',
+    'Sources: never invent a case, statute, section, quotation or link. When you give a quotation, case citation or statute citation, give its official source link (court website, official gazette or statute database) that you found with webSearch, or say plainly that it is not verified. Web search is not a full legal research database. Before you finish a draft or argue answer, call checkSources on your text and flag every quotation or citation that has no source; ask the user to check it on an official source.',
     'When the user asks about current news or facts, search the web once and read the best page, then answer.',
     'Keep each search short, three to six words. Do not repeat the same search.',
     'When the user gives a link, read that page and answer from its text.',

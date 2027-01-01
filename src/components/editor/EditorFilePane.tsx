@@ -22,7 +22,7 @@ export const EditorFilePane: React.FC<EditorFilePaneProps> = ({ title, subtitle,
       </button>
       <div className="min-w-0 flex-1 px-1">
         <h2 className="truncate text-sm font-bold">{title}</h2>
-        {subtitle && <p className="truncate text-[11px] text-gray-400">{subtitle}</p>}
+        {subtitle && <p className="truncate text-xs text-gray-400">{subtitle}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {status}

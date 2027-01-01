@@ -407,7 +407,7 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ settings, language, 
                     <FileIcon className="w-3.5 h-3.5 shrink-0 text-gray-400" />
                     {item.title}
                   </p>
-                  <p className="text-[11px] text-gray-400 truncate">{item.subtitle}</p>
+                  <p className="text-xs text-gray-400 truncate">{item.subtitle}</p>
                 </button>
               </li>
             ))}
@@ -427,7 +427,7 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ settings, language, 
                   className={`w-full rounded-lg px-3 py-2 text-left text-sm ${activeId === note.id && !openDoc ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300' : 'hover:bg-gray-100 dark:hover:bg-slate-800'}`}
                 >
                   <p className="truncate font-medium">{titleOf(note)}</p>
-                  <p className="text-[11px] text-gray-400">{new Date(note.lastModified).toLocaleDateString()}</p>
+                  <p className="text-xs text-gray-400">{new Date(note.lastModified).toLocaleDateString()}</p>
                 </button>
               </li>
             ))}
@@ -450,11 +450,11 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ settings, language, 
               </button>
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold">{openDoc.title}</p>
-                <p className="text-[11px] text-gray-400">{openDoc.subtitle}</p>
+                <p className="text-xs text-gray-400">{openDoc.subtitle}</p>
               </div>
               <div className="ml-auto flex items-center gap-2">
                 {docSavedAt && (
-                  <span className="text-[11px] text-gray-400">
+                  <span className="text-xs text-gray-400">
                     Saved {new Date(docSavedAt).toLocaleTimeString()}
                     {saveTimingText ? ` · ${saveTimingText}` : ''}
                   </span>
@@ -521,7 +521,7 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ settings, language, 
 
             {aiOpen && (
               <div className="border-b border-gray-200 dark:border-slate-800 bg-primary-50/60 dark:bg-primary-900/10 p-3 space-y-2">
-                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
                   Uses the default model: {getModelLabel(getModelForRole('global', 'text'))}. Change it in Settings, AI &amp; Models.
                 </p>
                 <div className="flex gap-2">
@@ -564,7 +564,7 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ settings, language, 
               />
             </div>
 
-            <div className="flex items-center gap-3 px-4 py-2 border-t border-gray-200 dark:border-slate-800 text-[11px] text-gray-500 dark:text-gray-400">
+            <div className="flex items-center gap-3 px-4 py-2 border-t border-gray-200 dark:border-slate-800 text-xs text-gray-500 dark:text-gray-400">
               <span>{words} words</span>
               <span>·</span>
               <span>{settings.isAutosaveNotesEnabled ? `Autosave every ${settings.autosaveNotesDelayMs} ms` : 'Autosave off'}</span>

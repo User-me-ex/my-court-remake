@@ -88,6 +88,8 @@ export interface PageDoc {
   customHeight: number;
   pages: PageDocPage[];
   lastModified: number;
+  /** The case this document belongs to, if any. */
+  caseId?: string;
 }
 
 export interface UploadedDocument {
@@ -99,6 +101,17 @@ export interface UploadedDocument {
   extractedText?: string;
   pageCount?: number;
   uploadedAt: number;
+  /** The case this document belongs to, if any. */
+  caseId?: string;
+}
+
+/** A case groups its own documents, so two matters stay apart. */
+export interface CaseRecord {
+  id: string;
+  name: string;
+  note: string;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export type DailyActivityKind = 'chat' | 'live' | 'note' | 'page' | 'upload';
@@ -224,6 +237,8 @@ export interface ApiKeyEntry {
 }
 
 export interface AppSettings {
+  /** Base text size of the whole interface in pixels (14 to 28). See fontSizeCore.ts. */
+  uiFontPx: number;
   theme: 'light' | 'dark' | 'system' | 'ocean' | 'forest' | 'sunset' | 'rose' | 'sepia' | 'midnight';
   ttsSpokenLanguage: string;
   isTtsEnabled: boolean;

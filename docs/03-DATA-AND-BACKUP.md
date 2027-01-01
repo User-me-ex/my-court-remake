@@ -73,7 +73,9 @@ Use `storageService` from `src/services/localStorageService.ts`. It is the only 
 - `getAppSettings()` / `saveAppSettings()` for settings and preferences.
 - `getUserProfile()` / `saveUserProfile()` for the profile.
 - Getters and setters for notes, memories, conversations, page documents, uploads, witness
-  statements, daily activity and daily summaries.
+  statements, cases, daily activity and daily summaries.
+- Cases live under `cases` key `cases`. `deleteCase` removes the case only and clears `caseId` from
+  its uploaded and page documents, so the documents stay in "All documents".
 - `readEditorUi()` / `writeEditorUi()` for the small Editor choices (last open file, list tab).
   They go to one key, `editor_ui_state`.
 
@@ -97,6 +99,7 @@ checkbox:
 10. Page documents
 11. Uploaded documents
 12. Witness statements
+13. Cases
 
 A backup file holds no API keys. Keys stay on the computer in `data/.gemini-keys`. An older
 backup that holds keys is still accepted; the keys in it are dropped.
@@ -125,7 +128,7 @@ With the switch on, the name gets `.encrypted.json` on the end.
 **Import JSON backup** opens the file, then asks for one of two choices:
 
 - **Merge with current data** keeps the current data and adds the backup data. Settings are
-  joined, notes, chats, memories and documents join by id (a backup item wins on the same id),
+  joined, notes, chats, memories, documents and cases join by id (a backup item wins on the same id),
   and other parts that are not in the file stay as they are.
 - **Remove old data and set backup** deletes all current app data first (as "Delete all data"
   does), then sets only the data in the file. This cannot be undone. The app reloads after it.

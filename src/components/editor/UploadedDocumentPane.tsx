@@ -94,7 +94,7 @@ export const UploadedDocumentPane: React.FC<UploadedDocumentPaneProps> = ({ doc,
       headerActions={headerActions}
       status={
         showTextEditor ? (
-          <span className="hidden text-[11px] text-gray-400 sm:inline">{saveStatus === 'saving' ? 'Saving…' : 'Saved'}</span>
+          <span className="hidden text-xs text-gray-400 sm:inline">{saveStatus === 'saving' ? 'Saving…' : 'Saved'}</span>
         ) : undefined
       }
     >
@@ -123,7 +123,7 @@ export const UploadedDocumentPane: React.FC<UploadedDocumentPaneProps> = ({ doc,
 
       {showTextEditor ? (
         <>
-          <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-[11px] text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+          <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
             This edits the readable text copy used by the AI. The original uploaded file stays unchanged.
           </p>
           <textarea

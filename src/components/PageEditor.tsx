@@ -99,12 +99,12 @@ const ColorField: React.FC<{ label: string; value: string; onChange: (value: str
           <button
             type="button"
             onClick={() => onChange(isNone ? '#ffffff' : 'transparent')}
-            className="rounded-md border border-gray-200 px-1.5 py-1 text-[10px] font-semibold text-gray-500 hover:text-red-500 dark:border-slate-700"
+            className="rounded-md border border-gray-200 px-1.5 py-1 text-xs font-semibold text-gray-500 hover:text-red-500 dark:border-slate-700"
           >
             {isNone ? 'Set' : 'None'}
           </button>
         )}
-        <span className="w-14 text-right text-[10px] uppercase text-gray-400">{isNone ? 'none' : value}</span>
+        <span className="w-14 text-right text-xs uppercase text-gray-400">{isNone ? 'none' : value}</span>
       </div>
     </div>
   );
@@ -139,7 +139,7 @@ const NumberField: React.FC<{ label: string; value: number; min?: number; max?: 
         }}
         className="w-20 rounded-lg border border-gray-200 bg-white px-2 py-1 text-right text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-slate-700 dark:bg-slate-900"
       />
-      {suffix && <span className="w-5 text-[10px] text-gray-400">{suffix}</span>}
+      {suffix && <span className="w-5 text-xs text-gray-400">{suffix}</span>}
     </span>
   </label>
 );
@@ -887,7 +887,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
         <span className="hidden h-6 w-px bg-gray-200 dark:bg-slate-700 sm:inline-block" />
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">Insert</span>
+          <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-gray-400">Insert</span>
           <button onClick={addTextBox} className={toolbarBtn} title="Add a boxed text box you can style">Text box</button>
           <button onClick={addText} className={toolbarBtn}>Text</button>
           <button onClick={addRect} className={toolbarBtn}>Rectangle</button>
@@ -901,7 +901,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
         <span className="hidden h-6 w-px bg-gray-200 dark:bg-slate-700 sm:inline-block" />
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Page</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">Page</span>
           <select
             aria-label="Paper size"
             value={meta.size}
@@ -971,7 +971,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
         <span className="hidden h-6 w-px bg-gray-200 dark:bg-slate-700 sm:inline-block" />
 
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Zoom</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">Zoom</span>
           <button onClick={() => changeZoom(-0.1)} className={toolbarBtn} aria-label="Zoom out">−</button>
           <span className="w-11 text-center text-xs font-semibold">{Math.round(zoom * 100)}%</span>
           <button onClick={() => changeZoom(0.1)} className={toolbarBtn} aria-label="Zoom in">+</button>
@@ -983,7 +983,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
         {pagesOpen && (
         <aside className="w-44 shrink-0 overflow-y-auto border-r border-gray-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400">Pages</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-gray-400">Pages</p>
             <button onClick={() => void addPage()} className="rounded-lg p-1.5 text-primary-600 hover:bg-primary-50 dark:hover:bg-slate-800" title="Add page" aria-label="Add page">
               <PlusIcon className="h-4 w-4" />
             </button>
@@ -998,7 +998,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
               >
                 <button onClick={() => void switchPage(page.id)} className="flex w-full items-center gap-2 text-left">
                   <span
-                    className="grid h-9 w-7 shrink-0 place-items-center rounded border border-gray-300 text-[11px] font-bold text-gray-700 dark:border-slate-700"
+                    className="grid h-9 w-7 shrink-0 place-items-center rounded border border-gray-300 text-xs font-bold text-gray-700 dark:border-slate-700"
                     style={{ background: page.background }}
                   >
                     {index + 1}
@@ -1008,7 +1008,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                 <div className="mt-1.5 flex items-center gap-1">
                   <button
                     onClick={() => void duplicatePage(page.id)}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-gray-200 px-1.5 py-1 text-[10px] font-semibold text-gray-500 hover:text-primary-600 dark:border-slate-700"
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-gray-200 px-1.5 py-1 text-xs font-semibold text-gray-500 hover:text-primary-600 dark:border-slate-700"
                     title="Duplicate page"
                   >
                     <CopyIcon className="h-3 w-3" /> Copy
@@ -1039,7 +1039,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
           {!selected ? (
             <div className="space-y-4">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400">Properties</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-gray-400">Properties</p>
                 <p className="mt-2 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
                   Select a text box or shape on the page to edit its fill colour, border colour, border width, text and corner radius. Double-click any text to
                   type inside it, and drag the corner handles to resize.
@@ -1049,13 +1049,13 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                 <p className="text-xs font-semibold">
                   Page {pages.findIndex((page) => page.id === activePageId) + 1} of {pages.length}
                 </p>
-                <p className="text-[11px] text-gray-400">
+                <p className="text-xs text-gray-400">
                   {metrics.widthMm} × {metrics.heightMm} mm · {meta.orientation}
                 </p>
               </div>
               <div className="space-y-2 rounded-xl border border-gray-200 p-3 dark:border-slate-800">
                 <p className="text-xs font-semibold">Tips</p>
-                <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
+                <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
                   <li>Add a text box, then edit its fill and border colours here.</li>
                   <li>Double-click text or a text box to type.</li>
                   <li>Use Delete to remove a selected object, or Ctrl+D to duplicate it.</li>
@@ -1066,9 +1066,9 @@ export const PageEditor: React.FC<PageEditorProps> = ({
           ) : (
             <div className="space-y-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400">Selected</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-gray-400">Selected</p>
                 <p className="text-sm font-semibold">{KIND_LABELS[kind || 'other']}</p>
-                {isText && <p className="mt-0.5 text-[11px] text-gray-400">Double-click on the page to edit the words.</p>}
+                {isText && <p className="mt-0.5 text-xs text-gray-400">Double-click on the page to edit the words.</p>}
               </div>
 
               <div className="flex flex-wrap gap-1.5">
@@ -1088,7 +1088,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
 
               {kind !== 'line' && kind !== 'image' && (
                 <div>
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">Quick colours</p>
+                  <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">Quick colours</p>
                   <div className="flex flex-wrap gap-1">
                     {QUICK_COLORS.map((color) => (
                       <button
@@ -1106,7 +1106,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
 
               {isText && (
                 <div className="space-y-2.5 border-t border-gray-200 pt-3 dark:border-slate-800">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400">Text</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-gray-400">Text</p>
                   <ColorField label={kind === 'textbox' ? 'Text colour' : 'Colour'} value={selected.fill || '#000000'} onChange={(value) => updateSelected({ fill: value })} />
                   <label className="flex items-center justify-between gap-2">
                     <span className="text-xs text-gray-500 dark:text-gray-400">Font</span>
@@ -1169,7 +1169,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
 
               {kind === 'textbox' && (
                 <div className="space-y-2.5 border-t border-gray-200 pt-3 dark:border-slate-800">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400">Text box</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-gray-400">Text box</p>
                   <ColorField label="Box fill" value={selected.boxFill || '#ffffff'} onChange={(value) => updateSelected({ boxFill: value })} allowClear />
                   <ColorField label="Border colour" value={selected.boxBorder || '#2563eb'} onChange={(value) => updateSelected({ boxBorder: value })} allowClear />
                   <NumberField label="Border width" value={Number(selected.boxBorderWidth) || 0} min={0} max={30} step={0.5} onChange={(value) => updateSelected({ boxBorderWidth: value })} suffix="px" />
@@ -1180,7 +1180,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
 
               {kind === 'rect' && (
                 <div className="space-y-2.5 border-t border-gray-200 pt-3 dark:border-slate-800">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400">Rectangle</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-gray-400">Rectangle</p>
                   <ColorField label="Fill colour" value={selected.fill || '#dbeafe'} onChange={(value) => updateSelected({ fill: value })} allowClear />
                   <ColorField label="Border colour" value={selected.stroke || '#2563eb'} onChange={(value) => updateSelected({ stroke: value })} allowClear />
                   <NumberField label="Border width" value={Number(selected.strokeWidth) || 0} min={0} max={30} step={0.5} onChange={(value) => updateSelected({ strokeWidth: value })} suffix="px" />
@@ -1197,7 +1197,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
 
               {(kind === 'ellipse' || kind === 'triangle') && (
                 <div className="space-y-2.5 border-t border-gray-200 pt-3 dark:border-slate-800">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400">{KIND_LABELS[kind]}</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-gray-400">{KIND_LABELS[kind]}</p>
                   <ColorField label="Fill colour" value={selected.fill || '#dbeafe'} onChange={(value) => updateSelected({ fill: value })} allowClear />
                   <ColorField label="Border colour" value={selected.stroke || '#2563eb'} onChange={(value) => updateSelected({ stroke: value })} allowClear />
                   <NumberField label="Border width" value={Number(selected.strokeWidth) || 0} min={0} max={30} step={0.5} onChange={(value) => updateSelected({ strokeWidth: value })} suffix="px" />
@@ -1206,7 +1206,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
 
               {kind === 'line' && (
                 <div className="space-y-2.5 border-t border-gray-200 pt-3 dark:border-slate-800">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400">Line</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-gray-400">Line</p>
                   <ColorField label="Line colour" value={selected.stroke || '#334155'} onChange={(value) => updateSelected({ stroke: value })} />
                   <NumberField label="Line width" value={Number(selected.strokeWidth) || 0} min={0.5} max={30} step={0.5} onChange={(value) => updateSelected({ strokeWidth: value })} suffix="px" />
                 </div>
@@ -1215,7 +1215,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
               <div className="space-y-1 border-t border-gray-200 pt-3 dark:border-slate-800">
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-gray-500 dark:text-gray-400">Opacity</span>
-                  <span className="text-[11px] text-gray-400">{Math.round((selected.opacity ?? 1) * 100)}%</span>
+                  <span className="text-xs text-gray-400">{Math.round((selected.opacity ?? 1) * 100)}%</span>
                 </div>
                 <input
                   type="range"

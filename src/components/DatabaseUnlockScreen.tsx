@@ -79,7 +79,7 @@ export const DatabaseUnlockScreen: React.FC<DatabaseUnlockScreenProps> = ({ onUn
         >
           {busy ? 'Opening…' : 'Open the database'}
         </button>
-        <p className="mt-3 text-[11px] text-gray-500 dark:text-gray-400">
+        <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
           The password is not saved. It only opens the database on this computer.
         </p>
 

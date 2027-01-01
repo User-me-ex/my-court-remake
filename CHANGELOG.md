@@ -6,14 +6,45 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
-### Planned
-
-- Cases for documents: each case keeps its own separate documents (uploaded files and page
-  documents). The user saves a document to a case, and the assistant can list the cases and use
-  only the documents in the case that the user names. Not built yet. See `docs/02-FEATURES.md`.
-
 ### Added
 
+- UI text size setting in **Settings > Appearance**: pick a preset (16, 18, 20 or 24px) or type
+  an exact pixel size from 14 to 28. The value is the base page size (1rem). The default is 18px,
+  so main text (`text-sm`, 0.875rem) is about 15.8px, close to the usual 16px body text in apps.
+  Hard-coded tiny text sizes (9px, 10px, 11px, 13px) are now `text-xs` so they grow with the
+  setting. The choice is saved in settings. Helpers are in `src/services/fontSizeCore.ts`, with
+  tests in `tests/features.test.mjs`.
+- Cases in Documents: add a case with a name and a short note. Pick a case to show only its
+  uploaded files and page documents; new uploads and new documents go into the selected case.
+  Each document row has a case menu to move it. Deleting a case keeps its documents and takes
+  them out of the case. Witness statements stay shared across all cases. The selection stays
+  when you change screens in the same tab (session storage key `mycourt:active-case`). Assistant
+  tools: `listCases` and `readCase`; `listUploadedDocuments`, `listPageDocuments` and
+  `createPageDocument` take an optional `caseName`. Backups have a new part, "Cases" (13 parts
+  now). Helpers are in `src/services/caseCore.ts` and `src/services/caseTools.ts`.
+- Source checker in Chat: each assistant answer has a **Check sources** button. It uses local
+  rules (no AI call) to find quotations, case names, reporter or neutral citations, sections
+  and articles. It marks each one that has no link or `Source:` nearby and shows a warning to
+  check the court website, official gazette or statute database. It does not prove that a
+  source is real. The assistant can also call `checkSources`, and its rules now say to give an
+  official source link and never invent a case, quote or link. Helpers are in
+  `src/services/sourceCheckCore.ts`.
+- Timeline in Documents: **Build timeline** finds dates in readable uploaded documents and
+  witness statements (when a case is selected, its uploaded documents plus all shared witness
+  statements), sorts them by date and shows the sentence around each date with its source. It
+  uses local rules and no AI call. The assistant tool `buildTimeline` does the same. Helpers
+  are in `src/services/timelineCore.ts`.
+- Document templates in Documents: Demand letter, Legal notice, Simple agreement and Affidavit
+  or sworn statement. **Create from template** makes a new page document with [placeholders]
+  in the active case. The assistant tool is `createDocumentFromTemplate`. Templates are plain
+  starting points, not legal advice; see `src/services/documentTemplates.ts`.
+- Clear data notice in **Settings > AI & Models** near the API keys and local model: Gemini
+  sends messages, documents and pictures to Google's Gemini API; a local model keeps text on the
+  computer; live AI voice always uses Gemini; web search is not a full case-law or statute
+  database. Do not send client data unless the client and bar rules allow it. The About tab and
+  the screen information popup now say that My Court is a local helper and does not file
+  documents in court or contact any court.
+- Settings tool (`updateSettings`) accepts `uiFontPx` (14 to 28).
 - "Argue like a lawyer" switch in Chat. When it is on, the assistant reads the uploaded documents,
   pictures, attachments and witness statements first, then argues for one side only: the side the
   user names. If no side is named, it asks one short question first. It gives the facts with a

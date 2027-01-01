@@ -61,7 +61,7 @@ export const EditorFileList: React.FC<EditorFileListProps> = ({
       {(uploadNotice || uploadError) && (
         <div className="space-y-2 border-b border-gray-200 p-3 dark:border-slate-800">
           {uploadNotice && (
-            <div className="flex items-start gap-2 rounded-lg bg-green-50 px-2.5 py-2 text-[11px] font-medium text-green-700 dark:bg-green-950/40 dark:text-green-400">
+            <div className="flex items-start gap-2 rounded-lg bg-green-50 px-2.5 py-2 text-xs font-medium text-green-700 dark:bg-green-950/40 dark:text-green-400">
               <span className="min-w-0 flex-1">{uploadNotice}</span>
               <button type="button" onClick={onDismissUploadMessage} aria-label="Dismiss upload notice">
                 <XIcon className="h-3.5 w-3.5" />
@@ -69,7 +69,7 @@ export const EditorFileList: React.FC<EditorFileListProps> = ({
             </div>
           )}
           {uploadError && (
-            <div className="flex items-start gap-2 rounded-lg bg-red-50 px-2.5 py-2 text-[11px] font-medium text-red-600 dark:bg-red-950/40 dark:text-red-400">
+            <div className="flex items-start gap-2 rounded-lg bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 dark:bg-red-950/40 dark:text-red-400">
               <span className="min-w-0 flex-1 break-words">{uploadError}</span>
               <button type="button" onClick={onDismissUploadMessage} aria-label="Dismiss upload error">
                 <XIcon className="h-3.5 w-3.5" />
@@ -93,7 +93,7 @@ export const EditorFileList: React.FC<EditorFileListProps> = ({
               if (groupItems.length === 0) return null;
               return (
                 <section key={kind}>
-                  <div className="flex items-center gap-1.5 px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                  <div className="flex items-center gap-1.5 px-2 pb-1 pt-1 text-xs font-bold uppercase tracking-wide text-gray-400">
                     <Icon className="h-3.5 w-3.5" />
                     <span>{label}</span>
                     <span className="ml-auto font-semibold">{groupItems.length}</span>
@@ -118,7 +118,7 @@ export const EditorFileList: React.FC<EditorFileListProps> = ({
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-xs font-semibold">{item.title}</span>
-                            <span className="mt-0.5 block truncate text-[11px] text-gray-400">{item.subtitle}</span>
+                            <span className="mt-0.5 block truncate text-xs text-gray-400">{item.subtitle}</span>
                           </span>
                         </button>
                       );

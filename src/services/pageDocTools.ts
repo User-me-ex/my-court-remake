@@ -2,10 +2,13 @@ import type { PageDoc, PageDocOrientation, PageDocPage, PageDocSize } from '../t
 import { storageService } from './localStorageService';
 import { PAGE_SIZES, createId, getPageMetrics, pageSizeLabel } from './pageDocSizes';
 import { notifyPageDocExternalChange } from './appEvents';
+import { matchCase } from './caseCore';
 
 export interface PageToolOutcome {
   ok: boolean;
   message: string;
+  /** The id of a created document, when there is one. */
+  id?: string;
 }
 
 export const PAGE_OBJECT_TYPES = ['textbox', 'text', 'rect', 'ellipse', 'triangle', 'line', 'image'] as const;
@@ -501,11 +504,16 @@ const applyObjectPatch = (obj: Record<string, unknown>, args: Record<string, unk
 
 /* ── Tools ── */
 
-export const listPageDocs = (query?: string): string => {
+export const listPageDocs = (query?: string, caseName?: string): string => {
   const term = (query || '').trim().toLowerCase();
+  const caseTerm = (caseName || '').trim();
+  const selectedCase = caseTerm ? matchCase(storageService.getCases(), caseTerm) : null;
   const docs = sortDocs(storageService.getAllPageDocuments()).filter(
-    (doc) => !term || (doc.title || '').toLowerCase().includes(term)
+    (doc) =>
+      (!term || (doc.title || '').toLowerCase().includes(term)) &&
+      (!caseTerm || (selectedCase ? doc.caseId === selectedCase.id : false))
   );
+  if (caseTerm && !selectedCase) return `No case matched "${caseTerm}". Use listCases to see the saved cases.`;
   if (docs.length === 0) return 'The user has no page documents yet.';
   return docs
     .map((doc) => {
@@ -597,6 +605,11 @@ export const readPageDocText = (docId?: string, startChar = 0): string => {
 };
 
 export const createPageDoc = (args: Record<string, unknown>): PageToolOutcome => {
+  const caseTerm = str(args.caseId) || str(args.caseName);
+  const selectedCase = caseTerm ? matchCase(storageService.getCases(), caseTerm) : null;
+  if (caseTerm && !selectedCase) {
+    return { ok: false, message: `No case matched "${caseTerm}". Use listCases to see the saved cases.` };
+  }
   const rawSize = str(args.size).toLowerCase();
   const size: PageDocSize = (SIZE_KEYS as string[]).includes(rawSize) ? (rawSize as PageDocSize) : 'a4';
   const orientation: PageDocOrientation = str(args.orientation).toLowerCase() === 'landscape' ? 'landscape' : 'portrait';
@@ -614,11 +627,13 @@ export const createPageDoc = (args: Record<string, unknown>): PageToolOutcome =>
     customHeight,
     pages: Array.from({ length: pageCount }, () => ({ id: createId('page'), background, content: null })),
     lastModified: Date.now(),
+    ...(selectedCase ? { caseId: selectedCase.id } : {}),
   };
   saveDoc(doc);
   return {
     ok: true,
-    message: `Created page document "${title}" (id: ${doc.id}, ${pageSizeLabel(doc.size, doc.orientation, doc.customWidth, doc.customHeight)}, ${pageCount} ${pageCount === 1 ? 'page' : 'pages'}).`,
+    id: doc.id,
+    message: `Created page document "${title}" (id: ${doc.id}, ${pageSizeLabel(doc.size, doc.orientation, doc.customWidth, doc.customHeight)}, ${pageCount} ${pageCount === 1 ? 'page' : 'pages'}${selectedCase ? `, in case "${selectedCase.name}"` : ''}).`,
   };
 };
 

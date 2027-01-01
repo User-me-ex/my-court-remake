@@ -249,7 +249,7 @@ export const DailySummary: React.FC<DailySummaryProps> = ({ settings, onSaveSett
                 }`}
               >
                 <span className="block text-xs font-bold">{isTodayDay(day) ? 'Today' : formatDayShort(day)}</span>
-                <span className="block text-[10px] opacity-75">
+                <span className="block text-xs opacity-75">
                   {count} {count === 1 ? 'activity' : 'activities'}
                 </span>
               </button>
@@ -260,22 +260,22 @@ export const DailySummary: React.FC<DailySummaryProps> = ({ settings, onSaveSett
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <div className="flex items-baseline gap-1.5 rounded-xl bg-gray-50 px-3 py-1.5 dark:bg-slate-900">
             <span className="text-lg font-black leading-none">{stats.activities}</span>
-            <span className="text-[10px] font-semibold uppercase text-gray-500">Activities</span>
+            <span className="text-xs font-semibold uppercase text-gray-500">Activities</span>
             {stats.updates > stats.activities && (
-              <span className="text-[10px] text-gray-400">· {stats.updates} saves</span>
+              <span className="text-xs text-gray-400">· {stats.updates} saves</span>
             )}
           </div>
           <div className="flex items-baseline gap-1.5 rounded-xl bg-gray-50 px-3 py-1.5 dark:bg-slate-900">
             <span className="text-lg font-black leading-none">{stats.conversations}</span>
-            <span className="text-[10px] font-semibold uppercase text-gray-500">Conversations</span>
+            <span className="text-xs font-semibold uppercase text-gray-500">Conversations</span>
           </div>
           <div className="flex items-baseline gap-1.5 rounded-xl bg-gray-50 px-3 py-1.5 dark:bg-slate-900">
             <span className="text-lg font-black leading-none">{stats.notes}</span>
-            <span className="text-[10px] font-semibold uppercase text-gray-500">Notes</span>
+            <span className="text-xs font-semibold uppercase text-gray-500">Notes</span>
           </div>
           <div className="flex items-baseline gap-1.5 rounded-xl bg-gray-50 px-3 py-1.5 dark:bg-slate-900">
             <span className="text-lg font-black leading-none">{stats.documents}</span>
-            <span className="text-[10px] font-semibold uppercase text-gray-500">Documents</span>
+            <span className="text-xs font-semibold uppercase text-gray-500">Documents</span>
           </div>
         </div>
 
@@ -340,7 +340,7 @@ export const DailySummary: React.FC<DailySummaryProps> = ({ settings, onSaveSett
                 </button>
               )}
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
               <span>Search in</span>
               <button
                 type="button"
@@ -374,7 +374,7 @@ export const DailySummary: React.FC<DailySummaryProps> = ({ settings, onSaveSett
                     <span aria-hidden="true" className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary-500" />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
+                        <span className="rounded-full bg-primary-50 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
                           {DAILY_ACTIVITY_LABELS[entry.kind]}
                         </span>
                         <p className="min-w-0 break-words text-sm font-bold">{entry.title}</p>
@@ -385,7 +385,7 @@ export const DailySummary: React.FC<DailySummaryProps> = ({ settings, onSaveSett
                             setQuery('');
                             chooseDay(day);
                           }}
-                          className="ml-auto shrink-0 rounded-lg border border-gray-200 px-2 py-0.5 text-[10px] font-semibold text-gray-600 hover:bg-gray-100 dark:border-slate-700 dark:text-gray-300 dark:hover:bg-slate-800"
+                          className="ml-auto shrink-0 rounded-lg border border-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 dark:border-slate-700 dark:text-gray-300 dark:hover:bg-slate-800"
                         >
                           {isTodayDay(day) ? 'Today' : formatDayShort(day)} · open day
                         </button>
@@ -393,7 +393,7 @@ export const DailySummary: React.FC<DailySummaryProps> = ({ settings, onSaveSett
                       {entry.detail && (
                         <p className="mt-1 break-words text-xs text-gray-600 dark:text-gray-300">{entry.detail}</p>
                       )}
-                      <p className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
+                      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {formatDayLabel(day)} · last saved at {formatActivityTime(entry.lastAt)}
                       </p>
                     </div>
@@ -419,7 +419,7 @@ export const DailySummary: React.FC<DailySummaryProps> = ({ settings, onSaveSett
                   <span aria-hidden="true" className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary-500" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
+                      <span className="rounded-full bg-primary-50 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
                         {DAILY_ACTIVITY_LABELS[entry.kind]}
                       </span>
                       <p className="min-w-0 break-words text-sm font-bold">{entry.title}</p>
@@ -427,7 +427,7 @@ export const DailySummary: React.FC<DailySummaryProps> = ({ settings, onSaveSett
                     {entry.detail && (
                       <p className="mt-1 break-words text-xs text-gray-600 dark:text-gray-300">{entry.detail}</p>
                     )}
-                    <p className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                       Last saved at {formatActivityTime(entry.lastAt)}
                       {entry.count > 1
                         ? ` · first at ${formatActivityTime(entry.firstAt)} · ${entry.count} updates`
@@ -451,7 +451,7 @@ export const DailySummary: React.FC<DailySummaryProps> = ({ settings, onSaveSett
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
               <h3 className="font-display text-sm font-bold">Saved summary · {formatDayShort(savedSummary.day)}</h3>
-              <p className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                 Saved at {formatActivityTime(savedSummary.generatedAt)} · {getModelLabel(savedSummary.modelId)}
               </p>
             </div>

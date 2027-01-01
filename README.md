@@ -55,10 +55,17 @@ and test every change. The app is a helper, not a lawyer: it can be wrong.
   and witness statements and then argue the side you name from the evidence. It asks which side
   when you do not say. It is not legal advice.
 - **Editor**: a notes list and a page editor with an AI helper.
-- **Documents**: PDF, image and text files that the assistant can read, and witness statements that
-  the assistant can read and use in arguments.
+- **Documents**: PDF, image and text files that the assistant can read, witness statements that
+  the assistant can read and use in arguments, **cases** that keep the documents of each matter
+  apart, document **templates** (demand letter, legal notice, simple agreement, affidavit), and a
+  **timeline** that sorts dates found in your documents and witness statements.
+- **Chat source check**: each answer has a **Check sources** button. It flags quotes and
+  citations that have no source nearby and asks you to check an official source.
 - **Daily Summary**: today's activity and a saved summary.
-- **Settings**: appearance, models, voice, security, data backup and About.
+- **Settings**: text size in pixels, theme, models, voice, security, data backup and About.
+  **Settings > Appearance > Text size** offers presets (16, 18, 20, 24px) and an exact size from 14
+  to 28px. The default base is 18px, so main text is about 16px, the common body text size in
+  apps. Main body text in most design systems (USWDS, GOV.UK, Material, Apple) is 16px or close.
 
 The interface has 7 languages: English, Bengali, German, Spanish, French, Hindi and Hindi (Urdu
 script).
@@ -140,6 +147,22 @@ browser. That user needs no Node.js, no npm and no build steps.
 - The exe still needs a Gemini API key in **Settings > AI & Models**.
 - Make a new exe after a code change. There is no self-update.
 - The build runs on Windows. A Mac or Linux app needs its own build on that system.
+
+## Limits and notices
+
+- **No legal database.** The app has web search, not a full case-law or statute database. Always
+  check quotes, cases, sections and links on an official source: the court website, the official
+  gazette or a statute database. The source checker flags missing sources, but it cannot prove a
+  source is real.
+- **Where your text goes.** Gemini sends your messages, documents and pictures to Google's Gemini
+  API. A local model keeps chat, notes, Editor help and Daily Summary text on this computer. Live
+  AI voice always uses Gemini. Do not send client data unless your client and your bar rules allow
+  it.
+- **Local, single user.** The app is for one person on one computer. It has no team roles, audit
+  trail, billing or timekeeping. The database is on this computer and backups are files you keep.
+- **Name.** My Court is a local helper. It does not file documents in court and it does not contact
+  any court.
+- **Drafts and templates** are starting points only. They are not legal advice.
 
 ## Your data
 

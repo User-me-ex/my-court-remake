@@ -5,6 +5,7 @@ import { getModelById, getModelState, getModelsFor } from './modelsService';
 import { dailyActivityService } from './dailyActivityService';
 import { localDayKey } from './dailyActivityCore';
 import { getApiKeyList } from '../config';
+import { MAX_UI_FONT_PX, MIN_UI_FONT_PX, normalizeUiFontPx } from './fontSizeCore';
 
 export const APP_THEMES: AppSettings['theme'][] = ['system', 'light', 'dark', 'midnight', 'ocean', 'forest', 'sunset', 'rose', 'sepia'];
 export const SETTINGS_TABS = ['appearance', 'ai', 'voice', 'security', 'data', 'about'] as const;
@@ -135,6 +136,16 @@ export const buildSettingsUpdate = (args: Record<string, unknown>): SettingsUpda
     apply(value);
     changes.push(`${label} → ${onOff(value)}`);
   };
+
+  if (has(args, 'uiFontPx')) {
+    if (hasNum(args, 'uiFontPx')) {
+      const before = next.uiFontPx;
+      next.uiFontPx = normalizeUiFontPx(num(args, 'uiFontPx'));
+      changes.push(`UI text size → ${next.uiFontPx}px${before !== Number(num(args, 'uiFontPx')) ? ` (allowed range ${MIN_UI_FONT_PX}-${MAX_UI_FONT_PX}px)` : ''}`);
+    } else {
+      errors.push(`UI text size must be a number of pixels from ${MIN_UI_FONT_PX} to ${MAX_UI_FONT_PX}.`);
+    }
+  }
 
   setBool('isTtsEnabled', (value) => (next.isTtsEnabled = value), 'text to speech');
   setBool('isVoiceCommandsEnabled', (value) => (next.isVoiceCommandsEnabled = value), 'voice commands');
@@ -331,6 +342,7 @@ export const describeSettings = (): string => {
   const currentLang = language?.code ? LANGUAGES.find((item) => item.code === language.code) || language : LANGUAGES[0];
   const lines = [
     'Current My Court settings:',
+    `- UI text size: base ${settings.uiFontPx}px (range ${MIN_UI_FONT_PX}-${MAX_UI_FONT_PX}px; preset 16, 18, 20 or 24px).`,
     `- Theme: ${settings.theme} (options: ${APP_THEMES.join(', ')}).`,
     `- Language: ${currentLang.name} (${currentLang.code}) (options: ${LANGUAGES.map((item) => `${item.code} (${item.name})`).join(', ')}).`,
     `- Notes editor: autosave ${onOff(settings.isAutosaveNotesEnabled)} (delay ${settings.autosaveNotesDelayMs} ms); Shift+Enter sends in chat: ${onOff(settings.enterToNewLine)}.`,

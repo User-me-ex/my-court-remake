@@ -68,7 +68,7 @@ export const EditorNewMenu: React.FC<EditorNewMenuProps> = ({ onNewPage, onUploa
           role="menu"
           className={`absolute top-full z-[90] mt-1.5 w-64 overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900 ${compact ? 'right-0' : 'left-0'}`}
         >
-          <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-gray-400">Create in Editor</p>
+          <p className="px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-gray-400">Create in Editor</p>
           <button
             type="button"
             role="menuitem"
@@ -81,7 +81,7 @@ export const EditorNewMenu: React.FC<EditorNewMenuProps> = ({ onNewPage, onUploa
             <EditIcon className="mt-0.5 w-4 h-4 shrink-0 text-primary-600" />
             <span>
               <span className="block text-xs font-semibold text-gray-800 dark:text-gray-100">New page document</span>
-              <span className="block text-[11px] text-gray-400">Blank page canvas with shapes, text and images</span>
+              <span className="block text-xs text-gray-400">Blank page canvas with shapes, text and images</span>
             </span>
           </button>
           <button
@@ -97,7 +97,7 @@ export const EditorNewMenu: React.FC<EditorNewMenuProps> = ({ onNewPage, onUploa
             <UploadIcon className="mt-0.5 w-4 h-4 shrink-0 text-primary-600" />
             <span>
               <span className="block text-xs font-semibold text-gray-800 dark:text-gray-100">{uploading ? 'Uploading…' : 'Upload document(s)'}</span>
-              <span className="block text-[11px] text-gray-400">PDF, image, text, Word, spreadsheet or presentation</span>
+              <span className="block text-xs text-gray-400">PDF, image, text, Word, spreadsheet or presentation</span>
             </span>
           </button>
         </div>

@@ -13,6 +13,7 @@ import { decryptBackup, encryptBackup, isEncryptedBackup } from '../services/bac
 import { probeLocalModel } from '../services/localModelService';
 import { getDbLockStatus, unlockDatabase } from '../services/dbPasswordService';
 import { SETTINGS_TAB_EVENT, consumePendingSettingsTab } from '../services/appEvents';
+import { MAX_UI_FONT_PX, MIN_UI_FONT_PX, UI_FONT_PRESETS, normalizeUiFontPx, uiFontBodyPx } from '../services/fontSizeCore';
 import { ConfirmationModal } from './ConfirmationModal';
 import { CustomSelect } from './CustomSelect';
 import { Toggle } from './Toggle';
@@ -37,6 +38,8 @@ interface KeyRow {
 
 const keyRowsFromInfo = (info: { id: string; name: string; masked: string }[]): KeyRow[] =>
   info.map((entry) => ({ id: entry.id, name: entry.name, masked: entry.masked, typed: '', isNew: false }));
+
+const DEFAULT_FONT_NOTE = '18px (main text about 16px, the common body size in apps)';
 
 const THEMES: { value: AppSettings['theme']; label: string; swatch: string }[] = [
   { value: 'system', label: 'System', swatch: 'bg-gradient-to-r from-slate-100 to-slate-800' },
@@ -68,6 +71,7 @@ const BACKUP_SECTIONS: { id: BackupSectionId; label: string; hint: string }[] = 
   { id: 'pageDocuments', label: 'Page documents', hint: 'Editor documents with all their pages' },
   { id: 'uploadedDocuments', label: 'Uploaded documents', hint: 'The text and details of each upload' },
   { id: 'witnesses', label: 'Witness statements', hint: 'Each witness name, side and statement' },
+  { id: 'cases', label: 'Cases', hint: 'Case names, notes and which documents belong to each case' },
 ];
 
 const TABS: { id: Tab; label: string }[] = [
@@ -423,6 +427,51 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
 
       {tab === 'appearance' && (
         <div className="space-y-4">
+          <Card title="Text size">
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Changes the text size of the whole app. The default base is {DEFAULT_FONT_NOTE}. Type a size in pixels from {MIN_UI_FONT_PX} to{" "}
+              {MAX_UI_FONT_PX}. Main text in this app is about {uiFontBodyPx(settings.uiFontPx)}px now.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {UI_FONT_PRESETS.map((preset) => (
+                <button
+                  key={preset.px}
+                  type="button"
+                  onClick={() => update({ uiFontPx: preset.px })}
+                  className={`rounded-xl border px-3 py-2 text-left text-sm font-bold ${
+                    settings.uiFontPx === preset.px
+                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
+                      : 'border-gray-200 dark:border-slate-700 hover:border-primary-400'
+                  }`}
+                  title={preset.hint}
+                >
+                  {preset.label} <span className="font-normal text-xs text-gray-500 dark:text-gray-400">{preset.px}px</span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <label htmlFor="ui-font-px" className="text-sm font-semibold">
+                Exact size (px)
+              </label>
+              <input
+                id="ui-font-px"
+                type="number"
+                min={MIN_UI_FONT_PX}
+                max={MAX_UI_FONT_PX}
+                step={1}
+                value={settings.uiFontPx}
+                aria-label="UI text size in pixels"
+                onChange={(event) => {
+                  if (event.target.value === '') return;
+                  update({ uiFontPx: normalizeUiFontPx(event.target.value) });
+                }}
+                className="w-24 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm"
+              />
+              <span className="text-xs text-gray-500 dark:text-gray-400">
+                px · main text about {uiFontBodyPx(settings.uiFontPx)}px
+              </span>
+            </div>
+          </Card>
           <Card title="Theme">
             <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
               {THEMES.map((theme) => (
@@ -464,11 +513,34 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
 
       {tab === 'ai' && (
         <div className="space-y-4">
+          <div
+            role="note"
+            className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+          >
+            <p className="font-bold">Where your text goes</p>
+            <p className="mt-1">
+              <strong>Gemini (cloud):</strong> your messages, documents and pictures are sent to Google&apos;s Gemini API.
+              The API key stays on your computer, but the text does not. Do not send client data to Gemini unless your
+              client and your bar rules allow it.
+            </p>
+            <p className="mt-1">
+              <strong>Local model:</strong> when it is on, chat, notes, Editor help and Daily Summary stay on this
+              computer. Live AI voice always uses Gemini.
+            </p>
+            <p className="mt-1">
+              <strong>Legal research:</strong> the app has web search, not a full case-law or statute database. Check
+              every quote, case and law on an official source: the court website, the official gazette or a statute
+              database.
+            </p>
+          </div>
+
           <Card title="API keys (fallback order)">
             <p className="text-xs text-gray-500 dark:text-gray-400">
               Each key has a name, so you can tell them apart. Rank 1 is used first. If a key fails or its limit is
               reached, the app switches to the next key on its own. Saved keys are kept by the local server and
               never shown in the browser again. Type a new key only when you want to replace one.
+              When the app calls Gemini, your text goes from this computer to Google. A local model keeps text on this
+              computer; see the notice above.
             </p>
             <div className="mt-3 space-y-3">
               {keyRows.length === 0 && (
@@ -821,7 +893,7 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
                   />
                   <span className="min-w-0">
                     <span className="block text-xs font-semibold">{section.label}</span>
-                    <span className="block text-[11px] text-gray-500 dark:text-gray-400">{section.hint}</span>
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">{section.hint}</span>
                   </span>
                 </label>
               ))}
@@ -838,14 +910,14 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
                 required
                 className="mt-1 w-full max-w-sm rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
               />
-              <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 The file is saved as this name, so you can find it again. Type a name to turn on Export.
               </p>
             </div>
             <div className="mt-3 flex items-start justify-between gap-4 rounded-xl bg-gray-50 px-3 py-2 dark:bg-slate-900">
               <div className="min-w-0">
                 <p className="text-sm font-semibold">Encrypt the backup file</p>
-                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
                   {dbPasswordProtected
                     ? 'The database has a password. On: the file is locked with the database password, so the same password opens both. Off: a plain JSON file that anyone can read.'
                     : 'The database has no password. On: the file is locked with a backup password that you choose. Off: a plain JSON file that anyone can read.'}
@@ -877,7 +949,7 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
                   autoComplete="new-password"
                   className="mt-1 w-full max-w-sm rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
                 />
-                <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                   {dbPasswordProtected
                     ? 'The file is locked with AES-256-GCM under the database password. On another computer or database, import the file and enter that same database password. The database password is not saved in the file.'
                     : 'With a password, the file is locked with AES-256-GCM and nobody can read it without that password. Write it down: the password is not saved, and no one can reset it.'}
@@ -944,7 +1016,7 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
                 <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">
                   {pendingName ? `How to import ${pendingName}?` : 'How to import this backup?'}
                 </p>
-                <p className="mt-1 text-[11px] text-gray-600 dark:text-gray-300">
+                <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
                   Merge keeps your current data and adds the backup data. Replace deletes all current data first,
                   then sets the backup data. Replace cannot be undone.
                 </p>
@@ -1003,8 +1075,13 @@ export const Settings: React.FC<SettingsProps> = ({ settings, onSave }) => {
             with an AI helper, history and daily summaries. All user data is stored in the app's SQLite
             database in its data folder on this device.
           </p>
+          <p className="mt-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
+            My Court is a local helper on this computer. It does not file documents in court and it does not contact
+            any court. The name is only the name of the app.
+          </p>
           <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-            The AI can make mistakes. Always check important information against an official source.
+            The AI can make mistakes. It is not legal advice. Always check quotes, citations, cases and laws on an
+            official source: the court website, the official gazette or a statute database.
           </p>
         </Card>
       )}

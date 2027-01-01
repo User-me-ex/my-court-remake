@@ -15,7 +15,7 @@ export interface UploadDocumentsResult {
   errors: string[];
 }
 
-export const uploadDocuments = async (files: File[]): Promise<UploadDocumentsResult> => {
+export const uploadDocuments = async (files: File[], caseId?: string): Promise<UploadDocumentsResult> => {
   const accepted: UploadedDocument[] = [];
   const errors: string[] = [];
 
@@ -60,6 +60,7 @@ export const uploadDocuments = async (files: File[]): Promise<UploadDocumentsRes
         ...(extracted.text ? { extractedText: extracted.text } : {}),
         ...(extracted.pageCount ? { pageCount: extracted.pageCount } : {}),
         uploadedAt: Date.now(),
+        ...(caseId ? { caseId } : {}),
       };
       storageService.saveUploadedDocument(doc);
       accepted.push(doc);

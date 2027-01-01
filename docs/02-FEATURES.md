@@ -60,21 +60,31 @@ documents, Chats today), and two buttons that open Chat and the Editor.
   comes from the API `/models` address and includes the embedding models.
 - Page documents appear here too, and can be opened in the Editor.
 
-#### Cases (planned)
-
-This feature is planned. It is not built yet.
+#### Cases
 
 A case is a group that holds its own separate documents, so documents from two cases stay apart.
 
 - Each case has a name, a short note and its own documents: uploaded files and page documents.
 - The Documents screen shows the cases. When the user picks a case, it shows only the documents of
-  that case.
-- On upload or on save, the user picks the case for the document. The user can move a document to
-  another case or take it out of a case.
-- The assistant can list the cases, read a case note, list the documents in a case and read them.
-  When the user names a case in Chat, the assistant uses the documents of that case. A document
-  that the assistant saves goes into the case that the user names.
-- A backup holds the cases and the case of each document.
+  that case. The choice stays while the tab is open.
+- New uploads and new page documents (blank or from a template) go into the selected case. Each
+  document row has a case menu to move it to another case or to "No case".
+- Deleting a case keeps its documents. They go back to "All documents" (no case).
+- Witness statements are shared with every case. They are not inside one case.
+- The assistant can list the cases (`listCases`) and read a case (`readCase`).
+  `listUploadedDocuments`, `listPageDocuments` and `createPageDocument` take an optional
+  `caseName`. When the user names a case in Chat, the assistant uses the documents of that case.
+- A backup holds the cases (part "Cases") and the case of each document. The backup has 13 parts.
+
+#### Document templates and timeline
+
+- **Templates**: Demand letter, Legal notice, Simple agreement, Affidavit or sworn statement.
+  Each makes a new page document with `[placeholders]`. They are starting points only. Check the
+  law, facts and form before use. The assistant tool is `createDocumentFromTemplate`.
+- **Timeline**: **Build timeline** uses local rules (no AI call) to find dates in readable
+  uploaded documents and witness statements, sorts them by date and shows the sentence around
+  each date and its source. With a case selected, it uses that case's uploaded documents and all
+  shared witness statements. The assistant tool is `buildTimeline`.
 
 ### Daily Summary
 
@@ -89,18 +99,29 @@ Six tabs:
 
 | Tab | What it holds |
 | --- | --- |
-| Appearance | Theme (System, Light, Dark, Midnight, Ocean, Forest, Sunset, Rose, Sepia) and the interface language. |
-| AI & Models | Gemini API keys (named, ranked; the first key is used first; kept by the local server and shown only as a masked tail), the default model, the daily summary model, the live voice model, the model list refresh, the local model (address, model name, optional key, Test), memory, and temporary chat by default. |
+| Appearance | Text size in pixels (presets 16, 18, 20, 24; exact size 14 to 28; default 18), Theme (System, Light, Dark, Midnight, Ocean, Forest, Sunset, Rose, Sepia) and the interface language. |
+| AI & Models | Clear notice on where text goes (Gemini sends text to Google; local model stays on the computer; live voice always uses Gemini; web search is not a legal database), Gemini API keys (named, ranked; the first key is used first; kept by the local server and shown only as a masked tail), the default model, the daily summary model, the live voice model, the model list refresh, the local model (address, model name, optional key, Test), memory, and temporary chat by default. |
 | Voice | Volume for Master, AI assistant and Interface and tools; text to speech on or off; the voice engine (Gemini or browser voice) and the voice; speech rate and pitch; the speech recognition language; voice commands; continuous listening. |
 | Security | Fingerprint and face scan names (WebAuthn), a lock for each screen, and the database password. With a database password the app asks for it before it opens the data. |
-| Data | Database engine and size, saved memory count, export a backup (12 parts, one checkbox each, a needed file name and an optional password that locks the file; a backup holds no API keys), import a backup (a locked file asks for its password first), clear conversation history, delete all data. |
-| About | App name, version, what the app does, and the AI disclaimer. |
+| Data | Database engine and size, saved memory count, export a backup (13 parts, one checkbox each, a needed file name and an optional password that locks the file; a backup holds no API keys), import a backup (a locked file asks for its password first), clear conversation history, delete all data. |
+| About | App name, version, what the app does, the notice that it does not file documents in court or contact any court, and the AI disclaimer. |
 
 The assistant can open a Settings tab for you, and can change settings when you ask it to.
 
 ## The AI assistant
 
 The assistant is a Gemini model, or a model on the user's own computer when the local model is on.
+
+**Source checker**: each assistant answer in Chat has a **Check sources** button. It uses local
+rules (no AI call) to find quotations and citations (case names, reporter or neutral citations,
+sections, articles). It flags each one that has no link or `Source:` nearby and asks the user to
+check it on an official source (court website, official gazette or statute database). It cannot
+prove that a quote or citation is real. The app has web search, not a full case-law or statute
+database.
+
+**Data notice**: Settings > AI & Models says clearly that Gemini sends messages, documents and
+pictures to Google's Gemini API, that a local model keeps text on the computer, and that live AI
+voice always uses Gemini. Do not send client data unless the client and bar rules allow it.
 It can call tools. The tools are in `ASSISTANT_TOOLS` in
 `src/services/assistantCore.ts`:
 
@@ -111,6 +132,10 @@ It can call tools. The tools are in `ASSISTANT_TOOLS` in
 - **Page documents**: list, read, create, change pages, add, change or delete an object, duplicate
   or delete a document.
 - **Documents and attachments**: list and read uploads and attachments.
+- **Cases**: list cases, read a case and its documents. List or create documents for a named case.
+- **Sources and timeline**: `checkSources` flags quotes and citations that have no source and
+  asks for an official source. `buildTimeline` sorts dated events from uploaded documents and
+  witness statements. `createDocumentFromTemplate` makes a draft from a template.
 - **Witness statements**: list, read, save and delete witness statements. The assistant can save
   only the exact words the user gives. It must never write or change a statement.
 - **Memory**: save a fact, forget a fact.

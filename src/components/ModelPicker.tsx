@@ -23,7 +23,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ mode, selectedValue, o
 
   return (
     <div className={`flex min-w-0 items-center gap-2 ${className || ''}`}>
-      {label && <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">{label}</span>}
+      {label && <span className="shrink-0 text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">{label}</span>}
       <CustomSelect
         selectedValue={selectedValue}
         onSelect={onSelect}

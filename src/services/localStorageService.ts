@@ -1,5 +1,6 @@
-import type { HistoryItem, Note, UserProfile, AppSettings, CharacterVoiceConfig, PageDoc, UploadedDocument, DailyActivityInput, DailyActivityStore, DailySummaryRecord, Memory, WitnessStatement } from '../types';
+import type { HistoryItem, Note, UserProfile, AppSettings, CaseRecord, CharacterVoiceConfig, PageDoc, UploadedDocument, DailyActivityInput, DailyActivityStore, DailySummaryRecord, Memory, WitnessStatement } from '../types';
 import { DEFAULT_LIVE_MODEL_ID, DEFAULT_MODEL_ID, DOC_INDEX_KEY_PREFIX, EMBEDDING_MODEL_ID } from '../constants';
+import { DEFAULT_UI_FONT_PX, normalizeUiFontPx } from './fontSizeCore';
 import { getAllModels, getModelById } from './modelsService';
 import {
   deleteNoteRow,
@@ -68,7 +69,8 @@ export type BackupSectionId =
   | 'dailySummary'
   | 'pageDocuments'
   | 'uploadedDocuments'
-  | 'witnesses';
+  | 'witnesses'
+  | 'cases';
 
 export const BACKUP_SECTION_IDS: BackupSectionId[] = [
   'settings',
@@ -83,6 +85,7 @@ export const BACKUP_SECTION_IDS: BackupSectionId[] = [
   'pageDocuments',
   'uploadedDocuments',
   'witnesses',
+  'cases',
 ];
 
 const BACKUP_SECTION_KEYS: Record<
@@ -96,6 +99,7 @@ const BACKUP_SECTION_KEYS: Record<
   pageDocuments: 'page_documents',
   uploadedDocuments: 'uploaded_documents',
   witnesses: 'case_witnesses',
+  cases: 'cases',
 };
 
 const createDefaultVoiceConfig = (voiceName: string): CharacterVoiceConfig => ({
@@ -221,6 +225,7 @@ const uploadActivity = (doc: UploadedDocument, previous: UploadedDocument | null
 };
 
 const DEFAULT_APP_SETTINGS: AppSettings = {
+  uiFontPx: DEFAULT_UI_FONT_PX,
   theme: 'system',
   ttsSpokenLanguage: 'auto',
   isTtsEnabled: true,
@@ -417,6 +422,44 @@ export const storageService = {
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('mycourt-data-changed'));
   },
 
+  getCases(): CaseRecord[] {
+    const list = get<CaseRecord[]>('cases') || [];
+    return [...list].sort((a, b) => b.updatedAt - a.updatedAt);
+  },
+  getCase(id: string): CaseRecord | null {
+    return (get<CaseRecord[]>('cases') || []).find((item) => item.id === id) || null;
+  },
+  saveCase(record: CaseRecord): void {
+    const list = get<CaseRecord[]>('cases') || [];
+    const index = list.findIndex((item) => item.id === record.id);
+    if (index >= 0) list[index] = record;
+    else list.push(record);
+    set('cases', list);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('mycourt-data-changed'));
+  },
+  /** Delete a case only. Its documents stay and go back to no case. */
+  deleteCase(id: string): void {
+    const list = get<CaseRecord[]>('cases') || [];
+    set('cases', list.filter((item) => item.id !== id));
+    const uploads = get<UploadedDocument[]>('uploaded_documents') || [];
+    const cleanedUploads = uploads.map((doc) => {
+      if (doc.caseId !== id) return doc;
+      const copy = { ...doc };
+      delete copy.caseId;
+      return copy;
+    });
+    set('uploaded_documents', cleanedUploads);
+    const pages = get<PageDoc[]>('page_documents') || [];
+    const cleanedPages = pages.map((doc) => {
+      if (doc.caseId !== id) return doc;
+      const copy = { ...doc };
+      delete copy.caseId;
+      return copy;
+    });
+    set('page_documents', cleanedPages);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('mycourt-data-changed'));
+  },
+
   backfillDailyActivity(): void {
     if (dailyActivityService.isBackfilled()) return;
     const activities: DailyActivityInput[] = [];
@@ -436,6 +479,7 @@ export const storageService = {
     if (saved.faceProfiles) saved.faceProfiles = saved.faceProfiles.filter((p) => p.credentialId);
     if (saved.fingerprintProfiles) saved.fingerprintProfiles = saved.fingerprintProfiles.filter((p) => p.credentialId);
     const merged: AppSettings = { ...DEFAULT_APP_SETTINGS, ...saved };
+    merged.uiFontPx = normalizeUiFontPx(merged.uiFontPx);
     /* Older installs saved the autosave delay in seconds. Move it to milliseconds. */
     const oldSeconds = (saved as { autosaveNotesDuration?: number }).autosaveNotesDuration;
     if (saved.autosaveNotesDelayMs === undefined && typeof oldSeconds === 'number') {
@@ -588,6 +632,7 @@ export const storageService = {
       'page_documents',
       'uploaded_documents',
       'case_witnesses',
+      'cases',
       DAILY_ACTIVITY_STORAGE_KEY,
       'language',
       'dismissedUpdateVersion',
@@ -599,6 +644,7 @@ export const storageService = {
     if (has('page_documents') && !Array.isArray(data.page_documents)) return false;
     if (has('uploaded_documents') && !Array.isArray(data.uploaded_documents)) return false;
     if (has('case_witnesses') && !Array.isArray(data.case_witnesses)) return false;
+    if (has('cases') && !Array.isArray(data.cases)) return false;
     if (has('active_histories') && !isPlainObject(data.active_histories)) return false;
     if (has('app_settings') && !isPlainObject(data.app_settings)) return false;
     if (has('user_profile') && data.user_profile !== null && !isPlainObject(data.user_profile)) return false;
@@ -682,6 +728,11 @@ export const storageService = {
       const incoming = data.case_witnesses as WitnessStatement[];
       const current = get<WitnessStatement[]>('case_witnesses');
       set('case_witnesses', replace ? incoming : mergeById(Array.isArray(current) ? current : [], incoming));
+    }
+    if (has('cases')) {
+      const incoming = data.cases as CaseRecord[];
+      const current = get<CaseRecord[]>('cases');
+      set('cases', replace ? incoming : mergeById(Array.isArray(current) ? current : [], incoming));
     }
     ['language', 'dismissedUpdateVersion'].forEach((key) => {
       if (has(key)) set(key, data[key]);

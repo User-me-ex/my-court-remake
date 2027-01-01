@@ -3,6 +3,7 @@ import { BIG_DOCUMENT_CHARS } from '../constants';
 import { getDocumentIndex } from './documentIndexService';
 import { storageService } from './localStorageService';
 import type { EvidenceImage } from './evidenceTools';
+import { matchCase } from './caseCore';
 import {
   formatFileSize,
   isImageMimeType,
@@ -36,16 +37,20 @@ const listLine = (doc: UploadedDocument): string => {
   return `- ${doc.name} (${uploadedDocumentTypeLabel(doc)}${pages}, ${formatFileSize(doc.size)}, uploaded ${new Date(doc.uploadedAt).toLocaleDateString()}, id: ${doc.id}${textInfo})`;
 };
 
-export const listUploadedDocumentsText = (query?: string): string => {
+export const listUploadedDocumentsText = (query?: string, caseName?: string): string => {
   const term = (query || '').trim().toLowerCase();
+  const caseTerm = (caseName || '').trim();
+  const selectedCase = caseTerm ? matchCase(storageService.getCases(), caseTerm) : null;
+  if (caseTerm && !selectedCase) return `No case matched "${caseTerm}". Use listCases to see the saved cases.`;
   const docs = storageService
     .getUploadedDocuments()
     .filter(
       (doc) =>
-        !term ||
-        doc.name.toLowerCase().includes(term) ||
-        uploadedDocumentTypeLabel(doc).toLowerCase().includes(term) ||
-        (doc.extractedText || '').toLowerCase().includes(term)
+        (!selectedCase || doc.caseId === selectedCase.id) &&
+        (!term ||
+          doc.name.toLowerCase().includes(term) ||
+          uploadedDocumentTypeLabel(doc).toLowerCase().includes(term) ||
+          (doc.extractedText || '').toLowerCase().includes(term))
     )
     .slice(0, 50);
   if (docs.length === 0) {

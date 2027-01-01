@@ -25,6 +25,7 @@ import { setAssistantHandlers } from './services/assistantCore';
 import { clearPendingEditorFile, requestOpenEditorFile } from './services/appEvents';
 import { hasUnlockMethod, resolveLockConfig, wantsLock } from './services/lockService';
 import { generateDailySummary } from './services/geminiService';
+import { normalizeUiFontPx } from './services/fontSizeCore';
 
 const VIEW_TITLES: Record<AppView, string> = {
   home: 'Home',
@@ -151,7 +152,9 @@ const App: React.FC = () => {
     root.classList.toggle('dark', darkThemes.includes(effective));
     ['ocean', 'forest', 'sunset', 'rose', 'sepia', 'midnight'].forEach((name) => root.classList.remove(`theme-${name}`));
     if (['ocean', 'forest', 'sunset', 'rose', 'sepia', 'midnight'].includes(effective)) root.classList.add(`theme-${effective}`);
-  }, [settings.theme, systemTheme]);
+    /* Text size is a base pixel size. All rem-based text in the app follows it. */
+    root.style.fontSize = `${normalizeUiFontPx(settings.uiFontPx)}px`;
+  }, [settings.theme, settings.uiFontPx, systemTheme]);
 
   const saveSettings = useCallback((next: AppSettings) => {
     /* The keys live on the local server, not in the settings or the database. */
@@ -340,7 +343,7 @@ const App: React.FC = () => {
         isOpen={infoOpen}
         onClose={() => setInfoOpen(false)}
         title={VIEW_TITLES[currentView]}
-        content={`${VIEW_TITLES[currentView]} tools and options for My Court.`}
+        content={`${VIEW_TITLES[currentView]} tools and options for My Court.\n\nMy Court is a local helper on this computer. It does not file documents in court and it does not contact any court.`}
       />
 
       {showNameModal && (

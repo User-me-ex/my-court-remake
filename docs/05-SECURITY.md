@@ -36,6 +36,8 @@ The rules for reporting a problem are in [SECURITY.md](../SECURITY.md).
 | A huge database upload | 128 MB limit | `server/index.mjs`, `MAX_DB_BYTES` |
 | The Gemini key seen in the browser | The browser never receives the key. Every Gemini request and the live voice link go through the local server, which adds the real key. The Settings field shows only a masked tail | `server/geminiProxy.mjs`, `src/config.ts`, `server/index.mjs` |
 | A Gemini key stolen from a backup file | A backup file holds no API keys | `src/services/localStorageService.ts` |
+| Private text sent to Google without the user knowing | A clear notice in Settings > AI & Models: Gemini sends messages, documents and pictures to Google's Gemini API; a local model keeps text on the computer; live AI voice always uses Gemini | `src/components/Settings.tsx` |
+| A made-up quote or citation taken as real | Chat source checker flags each quote or citation with no nearby source and asks for an official source; the assistant must never invent sources. It cannot prove a source is real | `src/services/sourceCheckCore.ts`, `src/services/assistantCore.ts` |
 | A secret in git | `data/`, `.env` and keys are in `.gitignore`. Secret scanning and push protection are GitHub settings, and the owner turns them on; see `docs/04-DEVELOPMENT.md` | `.gitignore`, GitHub settings |
 | A bad dependency | Dependabot, `npm audit`, dependency review and CodeQL in CI | `.github/workflows/` |
 
@@ -50,6 +52,9 @@ The rules for reporting a problem are in [SECURITY.md](../SECURITY.md).
   a loopback host.
 - **Pages you ask the app to read are not trusted.** Their text is cleaned, then given to the model
   as data, not as commands.
+- **The app is not a legal research database.** Web search finds pages on the open web. A quote,
+  case or law must be checked on an official source: the court website, the official gazette or a
+  statute database.
 
 ## Known limits
 
