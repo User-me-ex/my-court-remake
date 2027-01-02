@@ -49,6 +49,7 @@ There is one server process. It serves the app and both APIs on one port.
 | `quotasService.ts` | Short request cooldowns, kept in memory only. |
 | `modelsService.ts`, `modelPreferencesCore.ts` | Chosen model per role, model health checks. |
 | `legalArgumentCore.ts` | Rules for the "Argue like a lawyer" switch. |
+| `argueMode.ts` | Shared on/off value for the switch in Chat and Live AI (session storage). |
 | `fontSizeCore.ts` | UI text size limits (14 to 28px), the default (18px) and the presets. |
 | `caseCore.ts`, `caseTools.ts` | Cases: name check, match and count documents; tools to list cases, read a case and build a timeline. |
 | `sourceCheckCore.ts` | Local source checker for Chat answers: finds quotes and citations with no source nearby. |

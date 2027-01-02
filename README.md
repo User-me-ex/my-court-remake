@@ -53,7 +53,7 @@ and test every change. The app is a helper, not a lawyer: it can be wrong.
 - **Chat**: an AI assistant. It can search the web, read links, write notes and documents, and read
   your uploaded files. A switch, **Argue like a lawyer**, makes it read your documents, pictures
   and witness statements and then argue the side you name from the evidence. It asks which side
-  when you do not say. It is not legal advice.
+  when you do not say. The same switch is in **Live AI** (shared with Chat). It is not legal advice.
 - **Editor**: a notes list and a page editor with an AI helper.
 - **Documents**: PDF, image and text files that the assistant can read, witness statements that
   the assistant can read and use in arguments, **cases** that keep the documents of each matter

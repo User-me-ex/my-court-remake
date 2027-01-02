@@ -19,6 +19,7 @@ import { getModelForRole, getModelLabel } from '../services/geminiService';
 import { isLocalModelReady } from '../services/localAssistant';
 import { useHasGeminiKey } from '../hooks/useHasGeminiKey';
 import { OFFICIAL_SOURCE_HINT, checkSources } from '../services/sourceCheckCore';
+import { onArgueModeChange, readArgueMode, writeArgueMode } from '../services/argueMode';
 import {
   CheckIcon,
   CopyIcon,
@@ -64,7 +65,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isTemporary, setIsTemporary] = useState(false);
-  const [argueMode, setArgueMode] = useState(false);
+  const [argueMode, setArgueMode] = useState(readArgueMode);
   const [refreshTick, setRefreshTick] = useState(0);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [showHistoryPanel, setShowHistoryPanel] = useState(false);
@@ -119,6 +120,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
     setActiveKey(initialHistoryKey);
     setMessages(storageService.getHistory(initialHistoryKey)?.messages || []);
   }, [initialHistoryKey]);
+
+  /* The same switch is used in Live AI. Keep it in step. */
+  useEffect(() => onArgueModeChange(setArgueMode), []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -522,7 +526,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ settings, user, language
             {isTemporary ? 'Temporary chat on' : 'Temporary chat off'}
           </button>
           <button
-            onClick={() => setArgueMode((v) => !v)}
+            onClick={() => {
+              const next = !argueMode;
+              setArgueMode(next);
+              writeArgueMode(next);
+            }}
             title="Read your documents, pictures and witness statements, then argue your side from the evidence"
             className={`rounded-full px-2.5 py-1 text-xs font-bold ${argueMode ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300' : 'bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-gray-400'}`}
           >

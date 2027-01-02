@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { AppSettings, AppView, Language } from '../types';
 import { useGeminiLiveVoice } from '../hooks/useGeminiLiveVoice';
 import { liveTranscriptService } from '../services/liveTranscriptService';
+import { onArgueModeChange, readArgueMode, writeArgueMode } from '../services/argueMode';
 import { clearAssistantHandlers, setAssistantHandlers } from '../services/assistantCore';
 import { ChatIcon, MicIcon, MicOffIcon, SparklesIcon, StopIcon, XIcon } from './Icons';
 import { LinkifiedText } from './LinkifiedText';
@@ -31,7 +32,8 @@ export const FloatingLiveAi: React.FC<FloatingLiveAiProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const autoStarted = useRef(false);
   const voiceName = settings.characterVoices?.aiAssistant?.ttsVoiceName || 'Aoede';
-  const live = useGeminiLiveVoice({ language, voiceName, currentView, onToolResult });
+  const [argueMode, setArgueMode] = useState(readArgueMode);
+  const live = useGeminiLiveVoice({ language, voiceName, currentView, onToolResult, lawyerMode: argueMode });
   const [textInput, setTextInput] = useState('');
   const startLive = live.start;
   const stopLive = live.stop;
@@ -62,6 +64,9 @@ export const FloatingLiveAi: React.FC<FloatingLiveAiProps> = ({
     autoStarted.current = true;
     void startLive();
   }, [isOpen, autoStart, startLive]);
+
+  /* The same switch is used in Chat. Keep it in step. */
+  useEffect(() => onArgueModeChange(setArgueMode), []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -116,6 +121,31 @@ export const FloatingLiveAi: React.FC<FloatingLiveAiProps> = ({
         <p className="text-xs text-gray-400">
           Live AI uses the default live model. Change it in Settings, AI &amp; Models.
         </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => {
+              const next = !argueMode;
+              setArgueMode(next);
+              writeArgueMode(next);
+            }}
+            disabled={isLive || isBusy}
+            title="Read your documents, pictures and witness statements, then argue your side from the evidence"
+            className={`rounded-full px-2.5 py-1 text-xs font-bold disabled:opacity-60 ${
+              argueMode
+                ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300'
+                : 'bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-gray-400'
+            }`}
+          >
+            {argueMode ? 'Argue like a lawyer: on' : 'Argue like a lawyer'}
+          </button>
+          <span className="text-xs text-gray-400">
+            {isLive || isBusy
+              ? 'Stop Live AI to change this.'
+              : argueMode
+                ? 'Your side from your documents and witnesses. Not legal advice.'
+                : 'Not legal advice.'}
+          </span>
+        </div>
       </div>
 
       <div ref={scrollRef} className="max-h-64 overflow-y-auto px-4 py-3 space-y-2">

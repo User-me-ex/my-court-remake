@@ -9,6 +9,7 @@ import { explainGeminiError } from '../services/errorText';
 import { ASSISTANT_TOOLS, buildAssistantInstruction, buildDocumentReadingInstruction, buildNotesHelperInstruction, executeAssistantTool } from '../services/assistantCore';
 import { storageService } from '../services/localStorageService';
 import { appendTranscriptText } from '../services/liveTranscriptText';
+import { buildLegalArgumentInstruction } from '../services/legalArgumentCore';
 
 const INPUT_RATE = 16000;
 const OUTPUT_RATE = 24000;
@@ -33,6 +34,8 @@ export interface LiveVoiceOptions {
   currentView?: AppView;
   /** Called after a tool changes something, so the app can refresh. */
   onToolResult?: () => void;
+  /** True when "Argue like a lawyer" is on for Live AI. Read when the session starts. */
+  lawyerMode?: boolean;
 }
 
 export type LiveVoiceStatus = 'idle' | 'connecting' | 'live';
@@ -51,13 +54,13 @@ const toBase64 = (bytes: Uint8Array): string => {
 };
 
 /* Live AI reads the user's prompts from Settings when the session starts. */
-const instructionsFor = (languageName: string, currentView?: AppView): string => {
+const instructionsFor = (languageName: string, currentView?: AppView, lawyerMode = false): string => {
   const customInstruction = storageService.getAppSettings().customPrompts.aiAssistant?.trim() || undefined;
-  return (
+  const base =
     buildAssistantInstruction({ languageName, isVoice: true, currentView, customInstruction }) +
     buildNotesHelperInstruction() +
-    buildDocumentReadingInstruction()
-  );
+    buildDocumentReadingInstruction();
+  return lawyerMode ? `${base}\n\n${buildLegalArgumentInstruction()}` : base;
 };
 
 const CONTEXT_TURNS = 12;
@@ -81,7 +84,7 @@ const conversationContextRule = (): string => {
   return ` The live conversation so far is below. Keep it in mind, and never ask again for a detail the user already gave. ${recent}`;
 };
 
-export const useGeminiLiveVoice = ({ language, voiceName, currentView, onToolResult }: LiveVoiceOptions) => {
+export const useGeminiLiveVoice = ({ language, voiceName, currentView, onToolResult, lawyerMode = false }: LiveVoiceOptions) => {
   const [status, setStatus] = useState<LiveVoiceStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(false);
@@ -107,10 +110,14 @@ export const useGeminiLiveVoice = ({ language, voiceName, currentView, onToolRes
   const finishTimerRef = useRef<number | null>(null);
   const languageRef = useRef(language);
   const voiceNameRef = useRef(voiceName);
+  const lawyerModeRef = useRef(lawyerMode);
 
   useEffect(() => {
     onToolResultRef.current = onToolResult;
   }, [onToolResult]);
+  useEffect(() => {
+    lawyerModeRef.current = lawyerMode;
+  }, [lawyerMode]);
   useEffect(() => {
     languageRef.current = language;
   }, [language]);
@@ -296,7 +303,7 @@ export const useGeminiLiveVoice = ({ language, voiceName, currentView, onToolRes
       });
       const lang = languageRef.current;
       const locale = LANG_TO_LOCALE[lang.code] || 'en-US';
-      const instruction = instructionsFor(lang.name || 'English', currentView) + conversationContextRule();
+      const instruction = instructionsFor(lang.name || 'English', currentView, lawyerModeRef.current) + conversationContextRule();
 
       let session: Session | null = null;
       let connectedModel: string | null = null;

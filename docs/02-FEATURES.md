@@ -26,6 +26,9 @@ documents, Chats today), and two buttons that open Chat and the Editor.
   answers to them, contradictions, gaps, questions for each witness and next steps. It must not
   invent facts, cases, laws or quotes. It never writes a witness statement. The answer ends with
   "This is not legal advice. Check every source, quotation and law before you use it."
+  The same switch is in **Live AI**: both screens share one value in the tab, so you can turn it
+  on before you start a live session. In Live AI the switch locks while a session is running;
+  stop the session to change it. The mode uses the same rules and tools as Chat.
 - Streaming answers from the AI assistant.
 - Attachments and web reading.
 - History of past conversations: open, rename, delete.
@@ -150,7 +153,9 @@ Memory tools are off in a temporary chat, and when memory is off in Settings.
 
 - Speech to text and text to speech use the browser speech features.
 - Live voice uses the Gemini Live model through `useGeminiLiveVoice`. A floating panel shows the
-  live transcript and can be closed at any time.
+  live transcript and can be closed at any time. The panel has the **Argue like a lawyer** switch;
+  when it is on, the live session starts with the lawyer rules, so it reads your case documents and
+  witness statements with the same tools before it argues the side you name.
 - The microphone worklet is `public/mic-processor.js`.
 
 ## Locks

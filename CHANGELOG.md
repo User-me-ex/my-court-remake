@@ -45,7 +45,9 @@ All notable changes to this project are listed here. The format follows
   the screen information popup now say that My Court is a local helper and does not file
   documents in court or contact any court.
 - Settings tool (`updateSettings`) accepts `uiFontPx` (14 to 28).
-- "Argue like a lawyer" switch in Chat. When it is on, the assistant reads the uploaded documents,
+- "Argue like a lawyer" switch in Chat and Live AI. Both screens share one switch value in the
+  tab (`src/services/argueMode.ts`). In Live AI the switch locks while a session runs, and the
+  next live session starts with the lawyer rules. When it is on, the assistant reads the uploaded documents,
   pictures, attachments and witness statements first, then argues for one side only: the side the
   user names. If no side is named, it asks one short question first. It gives the facts with a
   source for each point, arguments for the named side, the other side's likely arguments and
